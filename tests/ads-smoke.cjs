@@ -8,6 +8,8 @@ function harness(code){let requests=0,calls=0,resolveAd,blockId;const window={Te
  const disabled=harness(source.replace("const rewardedBlockId = '67445';","const rewardedBlockId = '';"));
  assert.equal(disabled.window.BouncingDotAds.available(),false);assert.equal(await disabled.window.BouncingDotAds.showRewarded(),false);assert.equal(disabled.requests,0,'no SDK request without placement ID');
  const enabled=harness(source);assert.equal(enabled.window.BouncingDotAds.available(),true);
+ assert.equal(enabled.requests,0,'Ads SDK does not start on home-screen load');
+ await enabled.window.BouncingDotAds.prepare();assert.equal(enabled.requests,1,'warm only when play calls prepare');
  const first=enabled.window.BouncingDotAds.showRewarded();assert.equal(await enabled.window.BouncingDotAds.showRewarded(),false,'one in-flight show');
  await new Promise(resolve=>setImmediate(resolve));assert.equal(enabled.requests,1);assert.equal(enabled.blockId,'67445');assert.equal(enabled.calls,1);enabled.resolveAd();assert.equal(await first,true);
  console.log('Ads bridge smoke: Block ID 67445, disabled fallback, load and single-flight reward passed');

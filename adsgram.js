@@ -20,6 +20,8 @@
   }
   window.BouncingDotAds = Object.freeze({
     available,
+    // Warm the ad bridge during play, never while the home screen is opening.
+    prepare: () => available() ? ready().catch(() => null) : Promise.resolve(null),
     async showRewarded() {
       if (!available() || showing) return false;
       showing = true;
@@ -27,5 +29,4 @@
       finally { showing = false; }
     }
   });
-  if (rewardedBlockId) window.addEventListener('load',() => { ready().catch(() => {}); });
 })();
