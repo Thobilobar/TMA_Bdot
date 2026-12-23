@@ -2,7 +2,7 @@
    Rewards are local, nontransferable game perks. Valuable rewards need a verified backend. */
 (() => {
   'use strict';
-  const rewardedBlockId = ''; // Replace with your approved Reward block ID from AdsGram.
+  const rewardedBlockId = '67445'; // Bouncing Dot rewarded continue block.
   let controller, loading, showing = false;
   const available = () => !!rewardedBlockId && navigator.onLine !== false && !!window.Telegram?.WebApp;
   async function ready() {

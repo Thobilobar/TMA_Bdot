@@ -2,11 +2,11 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('p
 const handlers={};
 class Element{constructor(id){this.id=id;this.dataset={};this.hidden=false;this.style={setProperty(){}};this.classList={add(){},remove(){},toggle(){}};this.listeners={};this.innerHTML='';this.textContent='';}
  addEventListener(n,f){const previous=this.listeners[n];this.listeners[n]=previous?e=>{previous(e);f(e)}:f} focus(){} setAttribute(){} getBoundingClientRect(){return {width:380,height:440,left:0,top:0}} setPointerCapture(){} closest(){return null}}
-const ids='arena home play coins quests modeLabel score combo lives timer modal modalBody modalClose toast settingsBtn shopBtn playerLevel heroStreak fever gateHint shieldHint helpBtn progressBtn collectionBtn achievementsBtn pauseBtn leftBtn rightBtn callout'.split(' '),elements={};for(const id of ids)elements[id]=new Element(id);
+const ids='arena arenaWrap coach coachStep coachText coachSkip rightBtn eventBadge missionStrip missionValue missionFill playLabel home play coins quests modeLabel score combo lives timer modal modalBody modalClose toast settingsBtn shopBtn playerLevel heroStreak fever gateHint shieldHint helpBtn progressBtn collectionBtn achievementsBtn pauseBtn leftBtn rightBtn callout'.split(' '),elements={};for(const id of ids)elements[id]=new Element(id);
 const modes=['classic','blitz','mirror','rush','zen','daily'].map(mode=>{const e=new Element(mode);e.dataset.mode=mode;return e});
 const context2d=new Proxy({createRadialGradient:()=>({addColorStop(){}})}, {get(t,k){return k in t?t[k]:()=>{}},set(t,k,v){t[k]=v;return true}});elements.arena.getContext=()=>context2d;elements.arena.width=0;elements.arena.height=0;
 const document={getElementById:id=>elements[id],querySelectorAll:q=>q==='[data-mode]'?modes:[],documentElement:new Element('root'),addEventListener(n,f){handlers[n]=f}};
-let raf=null,now=0,store={'bouncing-dot-hexshift-v1':JSON.stringify({coins:200})};const context={document,window:{addEventListener(){},devicePixelRatio:1},localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v},navigator:{vibrate(){}},performance:{now:()=>now},requestAnimationFrame:f=>{raf=f;return 1},cancelAnimationFrame:()=>{raf=null},matchMedia:()=>({matches:false}),devicePixelRatio:1,setTimeout:()=>1,clearTimeout(){},Math,Date,console,Image:class{constructor(){this.complete=false;this.naturalWidth=0}},ResizeObserver:class{observe(){}}};
+let raf=null,now=0,store={'bouncing-dot-hexshift-v1':JSON.stringify({coins:200,tutorialDone:true})};const context={document,window:{addEventListener(){},devicePixelRatio:1},localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v},navigator:{vibrate(){}},performance:{now:()=>now},requestAnimationFrame:f=>{raf=f;return 1},cancelAnimationFrame:()=>{raf=null},matchMedia:()=>({matches:false}),devicePixelRatio:1,setTimeout:()=>1,clearTimeout(){},Math,Date,console,Image:class{constructor(){this.complete=false;this.naturalWidth=0}},ResizeObserver:class{observe(){}}};
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../game.js'),'utf8'),context);
 const click=e=>e.listeners.click?.({target:e});const step=(n,delta=50)=>{for(let i=0;i<n;i++){now+=delta;const f=raf;assert(f,'frame scheduled');f(now)}};
 assert.equal(context.window.BouncingDotQA.snapshot().phase,'home');click(modes[0]);assert.equal(context.window.BouncingDotQA.snapshot().phase,'playing');
@@ -38,3 +38,29 @@ const beforeContinue=context.window.BouncingDotQA.snapshot().coins;
 elements.modalBody.listeners.click({target:{closest:()=>({dataset:{action:'continue-coins'}})}});
 snap=context.window.BouncingDotQA.snapshot();assert.equal(snap.phase,'playing');assert.equal(snap.continued,true);assert.equal(snap.coins,beforeContinue-60);
 console.log('Smoke: shop purchase, shield absorption and spark continue passed');
+// The lesson is a playable two-catch handoff, with the first dot held for a turn.
+click(elements.helpBtn);snap=context.window.BouncingDotQA.snapshot();assert.equal(snap.mode,'tutorial');step(30);assert.equal(context.window.BouncingDotQA.snapshot().mode,'tutorial','first dot waits for input');
+click(elements.rightBtn);step(16);snap=context.window.BouncingDotQA.snapshot();assert.equal(snap.mode,'tutorial');
+for(let i=0;i<(snap.topColor-3+6)%6;i++)click(elements.rightBtn);
+step(60);assert.equal(context.window.BouncingDotQA.snapshot().mode,'classic','successful lesson hands off to play');
+console.log('Smoke: guided first catch and live handoff passed');
+const freshElements={};for(const id of ids)freshElements[id]=new Element(id);
+freshElements.arena.getContext=()=>context2d;
+const freshModes=['classic','blitz','mirror','rush','zen','daily'].map(mode=>{const e=new Element(mode);e.dataset.mode=mode;return e});
+const freshStore={};const freshWindow={addEventListener(){},devicePixelRatio:1};
+const freshContext={...context,window:freshWindow,document:{getElementById:id=>freshElements[id],querySelectorAll:q=>q==='[data-mode]'?freshModes:[],documentElement:new Element('root'),addEventListener(){}},localStorage:{getItem:k=>freshStore[k],setItem:(k,v)=>freshStore[k]=v}};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../game.js'),'utf8'),freshContext);
+freshModes[0].listeners.click();assert.equal(freshWindow.BouncingDotQA.snapshot().mode,'tutorial','new player enters active lesson');
+freshElements.coachSkip.listeners.click();assert.equal(freshWindow.BouncingDotQA.snapshot().mode,'classic','lesson can be skipped');assert.equal(JSON.parse(freshStore['bouncing-dot-hexshift-v1']).tutorialDone,true);
+console.log('Smoke: first-run onboarding and skip persistence passed');
+let sawSurge=false,sawEcho=false,sawReply=false;
+for(let catchNo=0;catchNo<7;catchNo++){
+ const state=freshWindow.BouncingDotQA.snapshot();sawSurge||=state.surgeActive;sawEcho||=state.echo;sawReply||=state.echoReply;
+ assert.equal(state.phase,'playing');
+ const turns=(state.topColor-state.orbColor+6)%6;
+ for(let i=0;i<turns;i++)freshElements.rightBtn.listeners.click();
+ step(Math.ceil(state.duration/.05)+1);
+}
+const state=freshWindow.BouncingDotQA.snapshot();sawSurge||=state.surgeActive;sawEcho||=state.echo;sawReply||=state.echoReply;
+assert(sawSurge,'speed surge appears within opening catches');assert(sawEcho,'echo warning appears');assert(sawReply,'echo follow-up appears');
+console.log('Smoke: speed surge and echo catch cycle passed');
