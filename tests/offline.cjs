@@ -39,7 +39,7 @@ const caches = {
   keys: async () => [
     "other-app",
     "bouncing-dot-hexshift-v7",
-    "bouncing-dot-skybound-4.0.0",
+    "bouncing-dot-skybound-4.0.1",
   ],
   delete: async (k) => deleted.push(k),
 };

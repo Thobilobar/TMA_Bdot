@@ -8,7 +8,7 @@ function harness(saved, legacy) {
     listeners = {},
     store = {};
   if (saved) store["bouncing-dot-skybound-v4"] = JSON.stringify(saved);
-  if(legacy)store["bouncing-dot-hexshift-v1"]=JSON.stringify(legacy);
+  if (legacy) store["bouncing-dot-hexshift-v1"] = JSON.stringify(legacy);
   class El {
     constructor(id = "") {
       this.id = id;
@@ -21,7 +21,7 @@ function harness(saved, legacy) {
     getBoundingClientRect() {
       return {
         width: 390,
-        height: this.id === "arena" ? 390 : 760,
+        height: ["arena", "gameCanvas"].includes(this.id) ? 390 : 760,
         top: 0,
         left: 0,
       };
@@ -32,7 +32,9 @@ function harness(saved, legacy) {
     focus() {}
     appendChild() {}
     remove() {}
-    addEventListener() {}
+    addEventListener(name, callback) {
+      (this.listeners ||= {})[name] = callback;
+    }
     getContext() {
       return new Proxy(
         {
@@ -257,4 +259,111 @@ assert.equal(
 );
 console.log("Walkthrough preserves purchased inventory");
 
-const migrated=harness(null,{coins:87,tutorialDone:true,sound:false,stats:{hits:34,rounds:8,comboMax:7}});assert.equal(migrated.snap().coins,87);assert.equal(migrated.data().xp,34);assert.equal(migrated.data().sound,false);assert.equal(migrated.data().stats.runs,8);assert.equal(migrated.data().tutorial,true);console.log('Previous Hexshift coin, catch, round and preference migration passed');
+const migrated = harness(null, {
+  coins: 87,
+  tutorialDone: true,
+  sound: false,
+  stats: { hits: 34, rounds: 8, comboMax: 7 },
+});
+assert.equal(migrated.snap().coins, 87);
+assert.equal(migrated.data().xp, 34);
+assert.equal(migrated.data().sound, false);
+assert.equal(migrated.data().stats.runs, 8);
+assert.equal(migrated.data().tutorial, true);
+console.log(
+  "Previous Hexshift coin, catch, round and preference migration passed",
+);
+
+// Direct taps use the gem's displayed position, not its last queued orientation.
+function gemPoint(h, color) {
+  const s = h.snap(),
+    g = s.portal,
+    a = -Math.PI / 2 + (color * Math.PI) / 3 + s.angle;
+  return {
+    clientX: g.x + Math.cos(a) * g.r * 0.91,
+    clientY: g.y + Math.sin(a) * g.r * 0.91,
+    pointerId: 1,
+    button: 0,
+    isPrimary: true,
+  };
+}
+function tapGem(h, color) {
+  const p = gemPoint(h, color);
+  h.elems.gameCanvas.listeners.pointerdown(p);
+  h.elems.gameCanvas.listeners.pointerup(p);
+}
+const direct = harness({ tutorial: true });
+direct.click({ action: "play" });
+for (let color = 0; color < 6; color++) {
+  const before = direct.snap();
+  tapGem(direct, color);
+  let next = direct.snap();
+  assert.equal(next.target, color);
+  assert.equal(
+    next.angle,
+    before.angle,
+    "tap does not visually teleport the ring",
+  );
+  assert(
+    Math.abs((next.rotation * Math.PI) / 3 - before.angle) <= Math.PI + 1e-8,
+    "shortest visible turn",
+  );
+  direct.step(0.04);
+  next = direct.snap();
+  if (Math.abs((next.rotation * Math.PI) / 3 - before.angle) > 1e-6)
+    assert(next.autoTurning, "turn eases through intermediate frames");
+  else assert(!next.autoTurning, "already aligned gem does not start a turn");
+  direct.step(0.32);
+  next = direct.snap();
+  assert(!next.autoTurning);
+  assert(Math.abs(next.angle - (next.rotation * Math.PI) / 3) < 1e-7);
+}
+console.log(
+  "All six direct gem taps select correctly and animate along the shortest arc",
+);
+const rapid = harness({ tutorial: true });
+rapid.click({ action: "play" });
+tapGem(rapid, 2);
+rapid.step(0.04);
+const middle = rapid.snap();
+tapGem(rapid, 5);
+assert.equal(rapid.snap().angle, middle.angle);
+assert.equal(rapid.snap().target, 5);
+assert(
+  Math.abs((rapid.snap().rotation * Math.PI) / 3 - middle.angle) <=
+    Math.PI + 1e-8,
+);
+rapid.step(0.4);
+assert.equal(rapid.snap().target, 5);
+console.log("Rapid gem taps retarget the moving ring without a jump");
+const bottom = harness({ tutorial: true });
+bottom.click({ mode: "3" });
+bottom.click({ action: "play" });
+match(bottom);
+assert.equal(bottom.snap().gate, 1);
+tapGem(bottom, 4);
+assert.equal(bottom.snap().target, 4);
+bottom.step(0.4);
+bottom.click({ action: "pause" });
+const stopped = bottom.snap().rotation;
+tapGem(bottom, 1);
+assert.equal(bottom.snap().rotation, stopped, "paused game ignores arena taps");
+console.log("Bottom-gate selection and paused input guard passed");
+const motionless = harness({ tutorial: true, motion: false });
+motionless.click({ action: "play" });
+tapGem(motionless, 3);
+assert(!motionless.snap().autoTurning);
+assert.equal(
+  motionless.snap().angle,
+  (motionless.snap().rotation * Math.PI) / 3,
+);
+console.log("Reduced motion selects immediately");
+const lessonTap = harness();
+lessonTap.click({ action: "play" });
+tapGem(lessonTap, 5);
+lessonTap.step(1.2);
+assert.equal(lessonTap.elems.coachCount.textContent, "2 / 2");
+tapGem(lessonTap, 3);
+lessonTap.step(2.1);
+assert(!lessonTap.snap().tutorial, "direct tapping completes the walkthrough");
+console.log("Walkthrough can be completed using direct gem taps");

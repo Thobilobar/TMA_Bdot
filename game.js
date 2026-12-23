@@ -502,9 +502,9 @@
         : `${r.combo} IN A ROW · ×${Math.min(4, 1 + Math.floor(r.combo / 4))}`;
     $("controlHint").innerHTML = r.shield
       ? "SHIELD<br>READY"
-      : r.mode === "switch" && r.gate
-        ? "MATCH<br>BOTTOM GATE"
-        : "MATCH<br>TOP GATE";
+      : r.gate
+        ? "TAP A GEM<br>TO BOTTOM"
+        : "TAP A GEM<br>TO TOP";
     $("coach").classList.toggle("hidden", !r.tutorial);
     if (r.tutorial) {
       $("coachCount").textContent = `${r.tutorialStep + 1} / 2`;
@@ -512,15 +512,62 @@
         ? "YOUR TURN!"
         : "TURN THE PORTAL";
       $("coachBody").textContent = r.tutorialStep
-        ? "Match the blue dot with the top gem."
-        : "Tap RIGHT once. Pink meets pink.";
+        ? "Tap the blue gem to bring it to the top."
+        : "Tap the pink gem, or press RIGHT.";
     }
   }
   function turn(dir) {
     if (!run || run.phase !== "playing" || modal) return;
+    run.autoTurn = null;
     run.rotation += dir;
     run.lastTurn = run.elapsed;
     sound(260 + target() * 45, 0.045);
+    haptic();
+  }
+  // Hit-test the gems where they are being drawn, including during a turn.
+  function gemAt(clientX, clientY) {
+    if (!run || run.phase !== "playing" || modal) return null;
+    const box = canvas.getBoundingClientRect();
+    if (!box.width || !box.height) return null;
+    const x = ((clientX - box.left) * arenaW) / box.width;
+    const y = ((clientY - box.top) * arenaH) / box.height;
+    const g = geometry(),
+      distance = Math.hypot(x - g.x, y - g.y),
+      ringRadius = g.r * 0.91;
+    const padding = Math.max(20, g.r * 0.25);
+    if (
+      distance < Math.max(g.r * 0.48, ringRadius - padding) ||
+      distance > ringRadius + padding
+    )
+      return null;
+    const sector = Math.round(
+      (Math.atan2(y - g.y, x - g.x) + Math.PI / 2 - run.angle) / (Math.PI / 3),
+    );
+    return ((sector % 6) + 6) % 6;
+  }
+  function selectGem(color) {
+    if (!run || run.phase !== "playing" || modal || color == null) return;
+    const step = Math.PI / 3,
+      base = 3 * run.gate - color;
+    // Pick the equivalent orientation nearest the visible ring, rather than a
+    // queued destination. Rapid taps can then retarget without a long spin.
+    const destination = base + 6 * Math.round((run.angle / step - base) / 6);
+    const from = run.angle,
+      to = destination * step;
+    run.rotation = destination;
+    run.lastTurn = run.elapsed;
+    run.tapCue = { color, life: 0.42 };
+    if (reduced() || Math.abs(to - from) < 1e-6) {
+      run.angle = to;
+      run.autoTurn = null;
+    } else
+      run.autoTurn = {
+        from,
+        to,
+        elapsed: 0,
+        duration: 0.18 + 0.035 * Math.abs((to - from) / step),
+      };
+    sound(330 + color * 45, 0.06);
     haptic();
   }
   function announce(text) {
@@ -716,7 +763,7 @@
         )
         .join(
           "",
-        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.0 · Progress saved on this device.</p>`,
+        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.0.1 · Progress saved on this device.</p>`,
     );
   }
   function collection() {
@@ -1031,22 +1078,47 @@
   });
   let pointer = null;
   canvas.addEventListener("pointerdown", (e) => {
-    pointer = { x: e.clientX, y: e.clientY };
+    if (
+      e.isPrimary === false ||
+      (e.button != null && e.button !== 0) ||
+      pointer
+    )
+      return;
+    pointer = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      gem: gemAt(e.clientX, e.clientY),
+    };
     canvas.setPointerCapture?.(e.pointerId);
   });
   canvas.addEventListener("pointerup", (e) => {
-    if (!pointer) return;
-    const dx = e.clientX - pointer.x;
-    turn(
-      Math.abs(dx) > 20
-        ? Math.sign(dx)
-        : e.clientX - canvas.getBoundingClientRect().left < arenaW / 2
-          ? -1
-          : 1,
-    );
+    if (!pointer || e.pointerId !== pointer.id) return;
+    const p = pointer;
     pointer = null;
+    const dx = e.clientX - p.x,
+      dy = e.clientY - p.y;
+    if (Math.hypot(dx, dy) > 20) {
+      if (Math.abs(dx) > Math.abs(dy)) turn(Math.sign(dx));
+      return;
+    }
+    if (p.gem != null) {
+      selectGem(p.gem);
+      return;
+    }
+    turn(
+      e.clientX - canvas.getBoundingClientRect().left <
+        canvas.getBoundingClientRect().width / 2
+        ? -1
+        : 1,
+    );
   });
-  canvas.addEventListener("pointercancel", () => (pointer = null));
+  canvas.addEventListener("pointercancel", (e) => {
+    if (pointer?.id === e.pointerId) pointer = null;
+  });
+  canvas.addEventListener("lostpointercapture", (e) => {
+    if (pointer?.id === e.pointerId) pointer = null;
+  });
   document.addEventListener("keydown", (e) => {
     if (modal && e.key === "Tab") {
       const buttons = [
@@ -1411,6 +1483,31 @@
       data.labels || r.tutorial,
       r.fever > 0,
     );
+    if (r.tapCue?.life > 0) {
+      const cue = r.tapCue,
+        a = -Math.PI / 2 + (cue.color * Math.PI) / 3 + r.angle;
+      const x = g.x + Math.cos(a) * g.r * 0.91,
+        y = g.y + Math.sin(a) * g.r * 0.91;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, cue.life * 4);
+      ctx.strokeStyle = "#fffbe1";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(x, y, g.r * (0.21 + (0.42 - cue.life) * 0.12), 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3 - t * 0.8;
+        star(
+          ctx,
+          x + Math.cos(a) * g.r * 0.29,
+          y + Math.sin(a) * g.r * 0.29,
+          3,
+          "#fff3b1",
+          a,
+        );
+      }
+      ctx.restore();
+    }
     const gateY = g.y + (r.gate ? 1 : -1) * g.r * 0.91;
     ctx.fillStyle = "#fff4bc";
     ctx.strokeStyle = "#79609e";
@@ -1561,8 +1658,17 @@
         }
         if (run) {
           const desired = (run.rotation * Math.PI) / 3;
-          run.angle +=
-            (desired - run.angle) * Math.min(1, dt * (reduced() ? 100 : 18));
+          if (run.autoTurn) {
+            const turn = run.autoTurn;
+            turn.elapsed += dt;
+            const progress = Math.min(1, turn.elapsed / turn.duration);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            run.angle = turn.from + (turn.to - turn.from) * eased;
+            if (progress === 1) run.autoTurn = null;
+          } else
+            run.angle +=
+              (desired - run.angle) * Math.min(1, dt * (reduced() ? 100 : 18));
+          if (run.tapCue) run.tapCue.life = Math.max(0, run.tapCue.life - dt);
           run.flash = Math.max(0, run.flash - dt);
           run.shake = Math.max(0, run.shake - dt);
           run.eventTime = Math.max(0, run.eventTime - dt);
@@ -1598,6 +1704,10 @@
         mode: run?.mode,
         level: run?.level,
         hits: run?.hits,
+        rotation: run?.rotation,
+        angle: run?.angle,
+        autoTurning: !!run?.autoTurn,
+        portal: run ? geometry() : null,
         gate: run?.gate,
         target: run ? target() : null,
         color: run?.orb?.color,

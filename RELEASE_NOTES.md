@@ -1,3 +1,11 @@
+# Skybound 4.0.1
+
+- Tap any portal gem to send that color to the active gate in one move.
+- Shortest-turn cubic easing and a selection sparkle follow the chosen gem.
+- Hit detection follows the visible ring during animation; quick taps retarget smoothly.
+- Left/right buttons, keyboard and horizontal swipes remain available.
+- Tutorial and control hints teach the direct tap option. Reduced motion skips the turn animation.
+
 # Skybound 4.0.0
 
 This release replaces the previous Hexshift screen layout, renderer, presentation and progression with a new game implementation.

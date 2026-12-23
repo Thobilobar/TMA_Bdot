@@ -1,4 +1,4 @@
-# Bouncing Dot: Skybound — 4.0.0
+# Bouncing Dot: Skybound — 4.0.1
 
 A complete new visual game built for Telegram Mini Apps and GitHub Pages. No install step, framework, build process, server, or paid engine is required. The playable engine uses Canvas, with original generated environment/chest artwork, original vector icons and portal artwork, locally bundled Nunito fonts, procedural animation and sound effects, and an original generated instrumental loop.
 
@@ -20,7 +20,7 @@ Your established URL remains https://thobilobar.github.io/TMA_Bdot/ if Pages pub
 
 ## The game
 
-Turn left or right to place the matching gem at the marked gate. Tap either half of the arena, swipe, or use the buttons. Keyboard: A/D or arrows to turn, Space to pause, Escape to pause or close a panel. A first-run two-catch playable walkthrough teaches the rule. It can be skipped or replayed from Settings.
+Turn left or right to place the matching gem at the marked gate. Tap the gem you want and it will smoothly take the shortest turn to the active gate. You can also tap either half of the arena outside the ring, swipe horizontally, or use the buttons. Tapping another gem during a turn smoothly retargets it; selecting an already aligned gem does not add a full spin. Keyboard: A/D or arrows to turn, Space to pause, Escape to pause or close a panel. A first-run two-catch playable walkthrough teaches the rule. It can be skipped or replayed from Settings.
 
 - **Adventure:** short islands with one to three stars. Miss-free flights earn three stars. The first completion grants a bonus; replaying does not duplicate the completion bonus. Golden islands increase golden dots, switch islands move the target gate, and storm trials have two hearts and faster dots. Environments change every eight islands. Earlier unlocked worlds remain accessible from the map.
 - **Endless:** three hearts, a gradually accelerating chase for a personal best.
