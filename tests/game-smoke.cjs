@@ -2,7 +2,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('p
 const handlers={};
 class Element{constructor(id){this.id=id;this.dataset={};this.hidden=false;this.style={setProperty(){}};this.classList={add(){},remove(){},toggle(){}};this.listeners={};this.innerHTML='';this.textContent='';}
  addEventListener(n,f){this.listeners[n]=f} focus(){} setAttribute(){} getBoundingClientRect(){return {width:380,height:440,left:0,top:0}} setPointerCapture(){} closest(){return null}}
-const ids='arena home play coins quests modeLabel score combo lives timer modal modalBody modalClose toast settingsBtn helpBtn collectionBtn achievementsBtn pauseBtn leftBtn rightBtn callout'.split(' '),elements={};for(const id of ids)elements[id]=new Element(id);
+const ids='arena home play coins quests modeLabel score combo lives timer modal modalBody modalClose toast settingsBtn helpBtn progressBtn collectionBtn achievementsBtn pauseBtn leftBtn rightBtn callout'.split(' '),elements={};for(const id of ids)elements[id]=new Element(id);
 const modes=['classic','rush','zen','daily'].map(mode=>{const e=new Element(mode);e.dataset.mode=mode;return e});
 const context2d=new Proxy({createRadialGradient:()=>({addColorStop(){}})}, {get(t,k){return k in t?t[k]:()=>{}},set(t,k,v){t[k]=v;return true}});elements.arena.getContext=()=>context2d;elements.arena.width=0;elements.arena.height=0;
 const document={getElementById:id=>elements[id],querySelectorAll:q=>q==='[data-mode]'?modes:[],documentElement:new Element('root'),addEventListener(n,f){handlers[n]=f}};

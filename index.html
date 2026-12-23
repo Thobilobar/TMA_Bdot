@@ -10,6 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="game.css">
   <script src="https://telegram.org/js/telegram-web-app.js?65" async onload="window.dispatchEvent(new Event('telegramready'))"></script>
+  <script src="adsgram.js" defer></script>
   <script src="game.js" defer></script>
 </head>
 <body>
@@ -20,23 +21,21 @@
     </header>
     <main id="home" class="screen home">
       <div class="hero">
-        <div class="hero-art" aria-hidden="true"><span class="hero-hex">⬡</span><span class="hero-orb"></span></div>
-        <p class="eyebrow">A LITTLE DOT. A BIG RUSH.</p>
-        <h1>Catch the<br><em>color.</em></h1>
-        <p class="hero-copy">Spin the hexagon. Match each incoming dot. Keep your streak alive.</p>
-        <button class="primary play-main" data-mode="classic">Play classic <span aria-hidden="true">→</span></button>
-        <button class="hero-hint help-link" id="helpBtn">How to play ↗</button>
+        <div class="hero-art" aria-hidden="true"><span class="hero-hex"></span><span class="hero-orb"></span></div>
+        <div class="hero-content"><p class="eyebrow">ONE DOT · SIX COLORS</p>
+        <h1>Find your<br><em>rhythm.</em></h1>
+        <p class="hero-copy">Turn the ring. Catch the match.</p>
+        <button class="primary play-main" data-mode="classic">PLAY CLASSIC <span aria-hidden="true">↗</span></button></div>
       </div>
-      <div class="section-heading"><h2>Pick your pace</h2><span>4 ways to play</span></div>
+      <div class="section-heading"><h2>CHOOSE A RUN</h2><span>BEST <strong data-best="classic">0</strong></span></div>
       <div class="mode-grid">
-        <button class="mode-card" data-mode="classic"><span class="mode-icon violet">⬡</span><b>Classic</b><small>3 lives · chase a high score</small><span class="mode-best">Best <strong data-best="classic">0</strong></span></button>
-        <button class="mode-card" data-mode="rush"><span class="mode-icon pink">⚡</span><b>Rush</b><small>45 seconds · beat the clock</small><span class="mode-best">Best <strong data-best="rush">0</strong></span></button>
-        <button class="mode-card" data-mode="zen"><span class="mode-icon cyan">✳</span><b>Zen</b><small>Practice without losing</small><span class="mode-best">Best <strong data-best="zen">0</strong></span></button>
-        <button class="mode-card daily" data-mode="daily"><span class="mode-icon gold">✦</span><b>Daily run</b><small>Same sequence for everyone</small><span class="mode-best">Best <strong data-best="daily">0</strong></span></button>
+        <button class="mode-card" data-mode="classic"><span class="mode-icon violet">⬡</span><span><b>Classic</b><small>Three lives</small></span></button>
+        <button class="mode-card" data-mode="rush"><span class="mode-icon pink">ϟ</span><span><b>Rush</b><small>45 seconds</small></span></button>
+        <button class="mode-card" data-mode="zen"><span class="mode-icon cyan">∞</span><span><b>Zen</b><small>No pressure</small></span></button>
+        <button class="mode-card daily" data-mode="daily"><span class="mode-icon gold">✦</span><span><b>Daily</b><small>One shared seed</small></span></button>
       </div>
-      <div class="section-heading"><h2>Today's sparks</h2><button class="text-btn" id="achievementsBtn">Milestones →</button></div>
-      <div id="quests" class="quests"></div>
-      <button class="collection-link" id="collectionBtn"><span>◈ &nbsp;Glow collection</span><span>Choose your trail →</span></button>
+      <div class="home-tools"><button id="helpBtn">? <span>HOW TO PLAY</span></button><button id="progressBtn">✦ <span>PROGRESS</span></button><button id="collectionBtn">◈ <span>TRAILS</span></button></div>
+      <div id="quests" class="quests hidden"></div><button id="achievementsBtn" class="hidden">Milestones</button>
     </main>
     <main id="play" class="screen play hidden" aria-label="Game">
       <div class="game-hud">
@@ -45,11 +44,11 @@
         <div class="hud-right"><span id="combo" class="combo">×1</span><span id="lives" class="lives" aria-label="Lives">♥ ♥ ♥</span><span id="timer" class="timer hidden">45s</span></div>
       </div>
       <div class="arena-wrap"><canvas id="arena" aria-label="Colored hexagon and incoming dot" role="img"></canvas><div id="callout" class="callout" aria-live="polite">MATCH THE TOP EDGE</div></div>
-      <div class="control-guide"><span>Rotate to match the dot</span><strong>↑ TARGET</strong></div>
+      <div class="control-guide"><span>MATCH THE TOP EDGE</span><strong>↑ TARGET</strong></div>
       <div class="control-row"><button id="leftBtn" class="control" aria-label="Rotate left"><span>↶</span><small>LEFT · A / ←</small></button><button id="rightBtn" class="control" aria-label="Rotate right"><span>↷</span><small>RIGHT · D / →</small></button></div>
-      <p class="tap-hint">Tap either half of the arena or swipe · Space pauses</p>
+      <p class="tap-hint">TAP ARENA TO TURN · SWIPE TO SPIN</p>
     </main>
-    <footer class="footer">Made for quick little victories <span>•</span> Plays offline after first load</footer>
+    <footer class="footer">BOUNCING DOT <span>·</span> HEXSHIFT</footer>
   </div>
   <div id="modal" class="modal-backdrop hidden" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button id="modalClose" class="modal-close" aria-label="Close">×</button><div id="modalBody"></div></div></div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>

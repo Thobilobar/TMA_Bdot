@@ -11,7 +11,20 @@ Incoming colored dots travel toward the top edge. Rotate the hexagon until its t
 - **Zen:** Practice without losing. Pause and end the run to save a personal best.
 - **Daily:** A shared UTC-day sequence, replayable to improve your score. Scores are stored locally; there is no global ranking.
 
-Every hit earns a spark. Streaks raise the score multiplier. Daily quests add extra sparks, which unlock cosmetic trail glows. No currency purchases, ads, accounts, tracking, or backend. Each color also has a number so the match does not depend on color alone.
+Every hit earns a spark. Streaks raise the score multiplier. Daily quests add extra sparks, which unlock cosmetic trail glows. No currency purchases, accounts, or backend. Adsgram is prepared but disabled until an approved placement ID is entered. Each color also has a number so the match does not depend on color alone.
+
+## Mobile layout
+
+The menu and play screen fit the available visual viewport without page scrolling. Progress, goals, trails, help and settings open as compact overlays. The ring scales with the playfield; the primary controls remain at the bottom. Try the Pages URL in a Telegram mobile WebView as well as a browser because the Telegram header reduces available height.
+
+## Adsgram setup (disabled by default)
+
+1. Register as a publisher at `https://partner.adsgram.ai/registration` and create a Telegram Mini-app platform. Use your BotFather Mini App direct link, `https://thobilobar.github.io/TMA_Bdot/` and your bot ID.
+2. Create a **Reward** ad block and complete their approval process. Copy its Block ID.
+3. In `adsgram.js`, replace the empty `rewardedBlockId` value with the approved ID, then push the updated file. The Adsgram script is loaded only after a player voluntarily taps the reward button following a completed run.
+4. Test in Telegram online. Only a successful rewarded `show()` grants 15 local cosmetic sparks; skipped and failed ads grant nothing. Offline play remains unchanged. For valuable or transferable rewards, add server verification before awarding anything.
+
+There is deliberately no interrupting ad during a run and no placeholder ad slot. An unconfigured build does not request the Adsgram SDK.
 
 ## Update your GitHub Pages repo
 
@@ -21,7 +34,7 @@ Copy the contents of this ZIP into `C:\TMA\Bdot`, beside your existing `.git` fo
 cd C:\TMA\Bdot
 git status --short
 git add -A
-git commit -m "Rebuild Bouncing Dot as Hexshift arcade game"
+git commit -m "Refine Bouncing Dot mobile layout and prepare Adsgram"
 git push origin main
 ```
 
@@ -34,7 +47,7 @@ cd C:\TMA\Bdot
 py -m http.server 8000
 ```
 
-Then open `http://localhost:8000/`. Stop the server with Ctrl+C. The app uses a service worker to cache its HTML, CSS, JS, icon and manifest after the first successful HTTPS load. The Telegram SDK is optional and loads asynchronously; offline gameplay does not depend on it.
+Then open `http://localhost:8000/`. Stop the server with Ctrl+C. The app uses a service worker to cache its HTML, CSS, JS, icon and manifest after the first successful HTTPS load. The Telegram SDK is optional and loads asynchronously; offline gameplay does not depend on it. Adsgram remains disabled until configured.
 
 If Node.js is installed, the included deterministic smoke checks run with:
 
