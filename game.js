@@ -1,150 +1,1618 @@
-/* Bouncing Dot: Hexshift — standalone, offline-first arcade game. */
+/* Skybound 4.0 — original Canvas arcade engine. No framework or runtime downloads. */
 (() => {
-  'use strict';
-  const $ = id => document.getElementById(id);
-  const COLORS = ['#ff865e','#ffe379','#66dfa0','#63c9fa','#ec80e5','#aa92ff'];
-  const SKINS = [
-    {id:'comet',name:'Comet',color:'#72efff',cost:0},
-    {id:'sunrise',name:'Sunrise',color:'#ffc376',cost:45},
-    {id:'mint',name:'Mint',color:'#7af4b7',cost:70},
-    {id:'rose',name:'Rose',color:'#ff91c6',cost:100},
-    {id:'nova',name:'Nova',color:'#b9a3ff',cost:140},
-    {id:'ember',name:'Ember',color:'#ff8869',cost:180}
+  "use strict";
+  const chestArt = (cls = "") =>
+    `<img class="${cls}" src="assets/chest.webp" alt="Golden sky chest">`;
+  const $ = (id) => document.getElementById(id),
+    icon = (name, cls = "") =>
+      `<svg class="${cls}" aria-hidden="true"><use href="assets/icons.svg#${name}"/></svg>`,
+    KEY = "bouncing-dot-skybound-v4";
+  const palette = [
+    "#ff897c",
+    "#ffdf72",
+    "#90e171",
+    "#66d5f1",
+    "#b397f2",
+    "#f399d7",
   ];
-  const MODE = {classic:'CLASSIC',blitz:'BLITZ',mirror:'MIRROR',rush:'RUSH',zen:'ZEN',daily:'DAILY RUN',tutorial:'FIRST CATCH'};
-  const KEY = 'bouncing-dot-hexshift-v1';
-  const dayKey = () => new Date().toISOString().slice(0,10);
-  const defaults = () => ({coins:0,bests:{classic:0,blitz:0,mirror:0,rush:0,zen:0},dailyDate:dayKey(),dailyBest:0,unlocked:['comet'],skin:'comet',inventory:{shield:0,focus:0},sound:true,haptics:true,motion:true,numberLabels:false,tutorialDone:false,stats:{rounds:0,hits:0,comboMax:0,totalScore:0},quests:{date:dayKey(),rounds:0,hits:0,combo:0,claimed:[]}});
-  const safeNumber = n => Number.isFinite(Number(n)) ? Math.max(0,Math.min(1e9,Math.floor(Number(n)))) : 0;
-  function load() {
-    const base = defaults();
+  const skins = [
+    { id: "pip", name: "Pip", color: "#7eeaf0", dark: "#35a7ce", cost: 0 },
+    { id: "peach", name: "Peach", color: "#ffbc91", dark: "#ed788d", cost: 90 },
+    {
+      id: "sprout",
+      name: "Sprout",
+      color: "#b4ed86",
+      dark: "#62ba71",
+      cost: 150,
+    },
+    {
+      id: "mellow",
+      name: "Mellow",
+      color: "#ffe99a",
+      dark: "#edb64c",
+      cost: 220,
+    },
+    { id: "luna", name: "Luna", color: "#d6b5ff", dark: "#9a75dd", cost: 300 },
+    {
+      id: "berry",
+      name: "Berry",
+      color: "#ffa6d9",
+      dark: "#d268b8",
+      cost: 400,
+    },
+  ];
+  const modes = [
+    {
+      id: "adventure",
+      name: "ADVENTURE",
+      desc: "Short levels. Big discoveries.",
+      icon: "map",
+    },
+    {
+      id: "classic",
+      name: "ENDLESS",
+      desc: "Find your flow. Chase your best.",
+      icon: "orb",
+    },
+    {
+      id: "blitz",
+      name: "BLITZ",
+      desc: "One heart. No holding back.",
+      icon: "bolt",
+    },
+    {
+      id: "switch",
+      name: "SWITCH",
+      desc: "Two gates. A whole new rhythm.",
+      icon: "target",
+    },
+    {
+      id: "rush",
+      name: "TIME ATTACK",
+      desc: "45 seconds. Make every catch count.",
+      icon: "crown",
+    },
+    {
+      id: "zen",
+      name: "ZEN GARDEN",
+      desc: "No hearts. Just a little breathing room.",
+      icon: "gift",
+    },
+    {
+      id: "daily",
+      name: "DAILY FLIGHT",
+      desc: "One sky. A fresh challenge every day.",
+      icon: "star",
+    },
+  ];
+  const today = () => new Date().toISOString().slice(0, 10),
+    dayNumber = () => Math.floor(Date.now() / 86400000);
+  const fresh = () => ({
+    coins: 0,
+    level: 1,
+    xp: 0,
+    stars: {},
+    bests: {},
+    owned: ["pip"],
+    skin: "pip",
+    trail: "spark",
+    trails: ["spark"],
+    shield: 0,
+    chest: 0,
+    chests: 0,
+    tutorial: false,
+    sound: true,
+    music: false,
+    motion: true,
+    haptics: true,
+    labels: false,
+    stats: { hits: 0, runs: 0, combo: 0 },
+    daily: { last: -1, streak: 0 },
+    quests: { day: today(), hits: 0, runs: 0, combo: 0, claimed: [] },
+  });
+  let data = fresh();
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved && typeof saved === "object") {
+      data = {
+        ...data,
+        ...saved,
+        stats: { ...data.stats, ...saved.stats },
+        daily: { ...data.daily, ...saved.daily },
+        quests: { ...data.quests, ...saved.quests },
+      };
+    } else {
+      const old = JSON.parse(
+        localStorage.getItem("bouncing-dot-hexshift-v1") || "{}",
+      );
+      data.coins = old.coins || 0;
+      data.xp = old.stats?.hits || 0;
+      data.stats = {
+        ...data.stats,
+        ...old.stats,
+        runs: old.stats?.rounds || 0,
+      };
+      data.tutorial = old.tutorialDone || false;
+      data.sound = old.sound !== false;
+      data.motion = old.motion !== false;
+      data.haptics = old.haptics !== false;
+    }
+  } catch (_) {}
+  for (const k of ["coins", "xp", "chest", "chests", "shield"])
+    data[k] = Math.max(0, Math.min(1e8, Number(data[k]) || 0));
+  data.level = Math.max(1, Math.min(999, Math.floor(Number(data.level) || 1)));
+  if (!skins.some((s) => s.id === data.skin)) data.skin = "pip";
+  if (!Array.isArray(data.owned)) data.owned = ["pip"];
+  if (!Array.isArray(data.trails)) data.trails = ["spark"];
+  if (!data.stars || typeof data.stars !== "object") data.stars = {};
+  if (!data.bests || typeof data.bests !== "object") data.bests = {};
+  if (!Array.isArray(data.quests.claimed)) data.quests.claimed = [];
+  for (const k of ["hits", "runs", "combo"])
+    data.stats[k] = Math.max(0, Math.floor(Number(data.stats[k]) || 0));
+  for (const k of ["hits", "runs", "combo"])
+    data.quests[k] = Math.max(0, Math.floor(Number(data.quests[k]) || 0));
+  for (const [k, v] of Object.entries(data.stars))
+    data.stars[k] = Math.max(0, Math.min(3, Number(v) || 0));
+  const save = () => {
     try {
-      const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
-      if (!raw || typeof raw !== 'object') return base;
-      base.coins = safeNumber(raw.coins);
-      for (const mode of Object.keys(base.bests)) base.bests[mode] = safeNumber(raw.bests?.[mode]);
-      if (raw.dailyDate === dayKey()) base.dailyBest = safeNumber(raw.dailyBest);
-      base.unlocked = SKINS.filter(s => s.id === 'comet' || raw.unlocked?.includes(s.id)).map(s => s.id);
-      base.skin = base.unlocked.includes(raw.skin) ? raw.skin : 'comet';
-      for (const perk of Object.keys(base.inventory)) base.inventory[perk] = Math.min(9,safeNumber(raw.inventory?.[perk]));
-      for (const flag of ['sound','haptics','motion']) if (typeof raw[flag] === 'boolean') base[flag] = raw[flag];
-      for (const stat of Object.keys(base.stats)) base.stats[stat] = safeNumber(raw.stats?.[stat]);
-      base.tutorialDone=raw.tutorialDone===true||base.stats.rounds>0;
-      if(typeof raw.numberLabels==='boolean')base.numberLabels=raw.numberLabels;
-      if (raw.quests?.date === dayKey()) {
-        for (const stat of ['rounds','hits','combo']) base.quests[stat] = safeNumber(raw.quests[stat]);
-        base.quests.claimed = [0,1,2].filter(i => raw.quests.claimed?.includes(i));
-      }
-    } catch (_) { /* Storage may be disabled or an older value may be malformed. */ }
-    return base;
-  }
-  const data = load();
-  const save = () => { try { localStorage.setItem(KEY,JSON.stringify(data)); } catch (_) {} };
+      localStorage.setItem(KEY, JSON.stringify(data));
+    } catch (_) {}
+  };
   function refreshDay() {
-    if (data.dailyDate !== dayKey()) {data.dailyDate=dayKey();data.dailyBest=0;}
-    if (data.quests.date !== dayKey()) data.quests={date:dayKey(),rounds:0,hits:0,combo:0,claimed:[]};
+    if (data.quests.day !== today())
+      data.quests = { day: today(), hits: 0, runs: 0, combo: 0, claimed: [] };
+  }
+  let homeGeometry = null;
+  let selected = 0,
+    screen = "home",
+    modal = "",
+    run = null,
+    particles = [],
+    toastTimer,
+    frame = 0,
+    last = 0,
+    clock = 0,
+    audio = null,
+    sceneW = 0,
+    sceneH = 0,
+    arenaW = 0,
+    arenaH = 0,
+    scale = 1,
+    adPending = false;
+  const scene = $("scene"),
+    sc = scene.getContext("2d"),
+    canvas = $("gameCanvas"),
+    ctx = canvas.getContext("2d");
+  const skin = () => skins.find((s) => s.id === data.skin) || skins[0],
+    reduced = () =>
+      !data.motion || matchMedia("(prefers-reduced-motion:reduce)").matches;
+  function toast(s) {
+    $("toast").textContent = s;
+    $("toast").classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $("toast").classList.add("hidden"), 2600);
+  }
+  function sound(n = 600, d = 0.08) {
+    if (!data.sound) return;
+    try {
+      audio ||= new (window.AudioContext || window.webkitAudioContext)();
+      audio.resume();
+      const o = audio.createOscillator(),
+        g = audio.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(n, audio.currentTime);
+      o.frequency.exponentialRampToValueAtTime(n * 0.8, audio.currentTime + d);
+      g.gain.setValueAtTime(0.045, audio.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + d);
+      o.connect(g).connect(audio.destination);
+      o.start();
+      o.stop(audio.currentTime + d);
+    } catch (_) {}
+  }
+  let musicAudio = null;
+  function musicSync(gesture = false) {
+    if (!data.music || document.hidden || adPending) {
+      musicAudio?.pause();
+      return;
+    }
+    if (!gesture && !musicAudio) return;
+    try {
+      musicAudio ||= new Audio("assets/skybound.mp3");
+      musicAudio.loop = true;
+      musicAudio.volume = 0.18;
+      musicAudio.play().catch(() => {});
+    } catch (_) {}
+  }
+  function haptic() {
+    if (data.haptics)
+      try {
+        window.Telegram?.WebApp?.HapticFeedback?.impactOccurred("light");
+      } catch (_) {}
+  }
+  function homeUpdate() {
+    refreshDay();
+    $("coins").textContent = Math.floor(data.coins).toLocaleString();
+    $("levelTag").textContent = 1 + Math.floor(data.xp / 40);
+    $("avatarIcon").style.color = skin().color;
+    $("chestFill").style.width = Math.min(100, (data.chest / 40) * 100) + "%";
+    $("chestCount").textContent =
+      data.chest >= 40 ? "OPEN!" : `${data.chest}/40`;
+    $("chestTitle").textContent =
+      data.chest >= 40 ? "YOUR CHEST IS READY!" : "SKY CHEST";
+    $("bestLabel").textContent = data.stats.hits
+      ? `${data.stats.hits} CATCHES · KEEP SOARING`
+      : "YOUR NEXT GREAT RUN";
+    const m = modes[selected];
+    if (screen === "home") updateWorld();
+    $("stageCaption").textContent =
+      m.id === "adventure"
+        ? islandRule(data.level)
+        : m.id === "daily"
+          ? "A new flight to master every day."
+          : m.desc;
+    $("bestLabel").textContent =
+      m.id === "adventure"
+        ? `ISLAND ${data.level} · ${Object.values(data.stars).reduce((a, b) => a + b, 0)} STARS`
+        : m.id === "daily"
+          ? `TODAY’S BEST · ${data.bests["daily-" + today()] || 0}`
+          : `PERSONAL BEST · ${data.bests[m.id] || 0}`;
+    $("selectedMode").textContent = m.name;
+    $("modeDesc").textContent = m.desc;
+    $("playText").textContent =
+      m.id === "adventure"
+        ? `PLAY LEVEL ${data.level}`
+        : m.id === "zen"
+          ? "FIND YOUR FLOW"
+          : m.id === "daily"
+            ? "PLAY DAILY FLIGHT"
+            : `PLAY ${m.id === "classic" ? "ENDLESS" : m.name}`;
+    $("modeDots").innerHTML = modes
+      .map(
+        (m, i) =>
+          `<button data-mode="${i}" class="${i === selected ? "active" : ""}" aria-label="${m.name}"></button>`,
+      )
+      .join("");
+    $("questDot").classList.toggle(
+      "hidden",
+      !questDefs().some(
+        (q, i) =>
+          data.quests[q.key] >= q.goal && !data.quests.claimed.includes(i),
+      ),
+    );
+    $("app").classList.toggle("reduced", !data.motion);
     save();
   }
-  function seeded(seed) { let x=seed>>>0; return () => {x+=0x6D2B79F5;let t=x;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;}; }
-  function hash(s) {let n=2166136261;for(const c of s){n=Math.imul(n^c.charCodeAt(0),16777619);}return n>>>0;}
-  const canvas=$('arena'), ctx=canvas.getContext('2d',{alpha:false});
-  const arenaArt=new Image();arenaArt.src='arena-bg.webp';
-  let width=0,height=0,dpr=1,frame=0,lastTime=0,toastTimer=0,audio=null,modalType='',game=null,particles=[];
-  const reduced = () => !data.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function currentSkin() {return SKINS.find(s=>s.id===data.skin)||SKINS[0];}
-  function notify(message) {const t=$('toast');t.textContent=message;t.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),2500);}
-  function updateHome() {
-    refreshDay();$('coins').textContent=data.coins.toLocaleString();
-    $('playerLevel').textContent=1+Math.floor(data.stats.hits/30);$('heroStreak').textContent=data.stats.hits.toLocaleString();
-    document.querySelectorAll('[data-best]').forEach(e=>e.textContent=(e.dataset.best==='daily'?data.dailyBest:data.bests[e.dataset.best]||0).toLocaleString());
-    const q=[{label:'Play 3 rounds',value:data.quests.rounds,target:3},{label:'Catch 12 dots',value:data.quests.hits,target:12},{label:'Reach a 5-dot combo',value:data.quests.combo,target:5}];
-    $('quests').innerHTML=q.map((item,i)=>`<div class="quest"><div><b>${item.label}</b><small>${Math.min(item.value,item.target)} / ${item.target} · +${[15,20,25][i]} sparks</small><div class="bar"><i style="width:${Math.min(100,100*item.value/item.target)}%"></i></div></div><button data-claim="${i}" ${item.value<item.target||data.quests.claimed.includes(i)?'disabled':''}>${data.quests.claimed.includes(i)?'✓ Done':'Claim'}</button></div>`).join('');
-    $('missionValue').textContent=`${Math.min(data.quests.hits,12)} / 12`;$('missionFill').style.width=Math.min(100,data.quests.hits/12*100)+'%';
-    $('playLabel').textContent=data.tutorialDone?'PLAY':'START';
+  function show(type, html) {
+    if (run?.phase === "playing") run.phase = "paused";
+    modal = type;
+    $("modalBody").innerHTML = html;
+    $("modal").classList.remove("hidden");
+    $("modal").querySelector(".close").focus();
   }
-  function updateHud() {
-    if (!game) return;
-    $('modeLabel').textContent=`${MODE[game.mode]} · WAVE ${1+Math.floor(game.hits/8)}`;$('score').textContent=game.score.toLocaleString();
-    $('combo').textContent=`×${Math.min(4,1+Math.floor(game.combo/5))}`;$('combo').classList.toggle('hidden',game.mode==='tutorial'||game.surgeActive||game.fever>0);
-    $('lives').classList.toggle('hidden',game.mode==='rush'||game.mode==='zen'||game.mode==='tutorial'||game.surgeActive||game.fever>0);
-    $('lives').textContent='♥ '.repeat(game.lives).trim() || '♡';
-    $('timer').classList.toggle('hidden',game.mode!=='rush');
-    $('timer').textContent=Math.ceil(game.time).toString()+'s';
-    $('fever').classList.toggle('hidden',game.fever<=0);$('eventBadge').classList.toggle('hidden',!game.surgeActive);$('arenaWrap').classList.toggle('surge',!!game.surgeActive);$('arenaWrap').classList.toggle('fever-mode',game.fever>0);
-    $('gateHint').textContent=game.mode==='tutorial'?'TURN THE RING':game.mode==='mirror'?(game.gate===0?'↑ TOP GATE':'↓ BOTTOM GATE'):game.orb?.echoReply?'↯ ECHO CATCH':game.surgeActive?'⚡ SPEED SURGE':'MATCH THE TOP EDGE';
-    $('callout').textContent=game.mode==='tutorial'?'FIRST CATCH':game.orb?.echoReply?'ECHO · QUICK MATCH':game.orb?.echo?'ECHO INCOMING':game.surgeActive?'SPEED SURGE':game.mode==='mirror'&&game.gate?'BOTTOM GATE':'MATCH THE EDGE';
-    $('shieldHint').textContent=game.shield?'◈ SHIELD':'↑ TARGET';
+  function close() {
+    if (adPending) return;
+    $("modal").classList.add("hidden");
+    const previous = modal;
+    modal = "";
+    if (run?.phase === "paused") {
+      run.phase = "playing";
+      last = performance.now();
+    } else if (previous === "result") {
+      goHome();
+    }
   }
-  function setScreen(isPlaying){$('home').classList.toggle('hidden',isPlaying);$('play').classList.toggle('hidden',!isPlaying);}
-  function showModal(type,html){modalType=type;$('modalBody').innerHTML=html;$('modal').classList.remove('hidden');$('modal').setAttribute('aria-hidden','false');$('modalClose').focus();}
-  function closeModal(){const type=modalType;modalType='';$('modal').classList.add('hidden');$('modal').setAttribute('aria-hidden','true');if(game&&game.phase==='paused'){game.phase='playing';lastTime=performance.now();frame=requestAnimationFrame(tick);}if(type==='result') home();}
-  function haptic(kind='light'){if(!data.haptics)return;try{const t=window.Telegram?.WebApp;if(t?.HapticFeedback)t.HapticFeedback.impactOccurred(kind);else navigator.vibrate?.(kind==='heavy'?25:10);}catch(_){}}
-  function tone(freq,duration=.08,kind='sine',volume=.055){if(!data.sound)return;try{audio ||= new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;osc.type=kind;osc.frequency.setValueAtTime(freq,now);gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.001,now+duration);osc.connect(gain).connect(audio.destination);osc.start(now);osc.stop(now+duration);}catch(_){}}
-  function resize(){const box=canvas.getBoundingClientRect();if(box.width<1||box.height<1)return;dpr=Math.min(devicePixelRatio||1,2);width=box.width;height=box.height;canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
-  function spawn(){if(!game)return;const n=game.spawned++;const echoColor=game.echoPending;game.echoPending=null;let color=echoColor==null?Math.floor(game.rng()*6):(echoColor+1)%6;if(n>0&&echoColor==null&&color===game.previous&&game.rng()<.7)color=(color+1+Math.floor(game.rng()*5))%6;game.previous=color;if(n>0&&n%7===4&&echoColor==null){game.surgeLeft=3;tone(690,.12,'triangle',.06);}game.surgeActive=game.surgeLeft>0;if(game.surgeActive)game.surgeLeft--;const pace={blitz:1.22,zen:2.05,mirror:1.67,rush:1.55,daily:1.72,classic:1.76}[game.mode]||1.76;const floor=game.mode==='blitz'?.48:.64;let duration=Math.max(floor,pace-n*(game.mode==='blitz'?.026:.024));if(game.surgeActive)duration*=.77;if(echoColor!=null)duration=Math.min(duration,.92);if(game.focusLeft>0){duration*=1.28;game.focusLeft--;}game.orb={color,prism:n>0&&n%13===0&&echoColor==null,charged:n>0&&n%8===0&&echoColor==null,echo:n>0&&n%5===0&&echoColor==null,echoReply:echoColor!=null,progress:0,duration,trail:[]};updateHud();}
-  function warmAds(){setTimeout(()=>window.BouncingDotAds?.prepare?.(),750);}
-  function start(mode,bypassTutorial=false){if(!MODE[mode]||mode==='tutorial')return;if(!bypassTutorial&&!data.tutorialDone){beginTutorial(mode);return;}refreshDay();modalType='';$('modal').classList.add('hidden');$('modal').setAttribute('aria-hidden','true');const seed=mode==='daily'?hash(dayKey()):Math.floor(Math.random()*0xffffffff);const shield=mode!=='zen'&&data.inventory.shield>0,focus=mode!=='zen'&&data.inventory.focus>0;if(shield)data.inventory.shield--;if(focus)data.inventory.focus--;save();game={mode,phase:'playing',score:0,combo:0,fever:0,surgeLeft:0,surgeActive:false,echoPending:null,lastRotate:-100,lives:mode==='blitz'?1:3,time:45,rotation:0,angle:0,gate:0,shield,focusLeft:focus?8:0,spawned:0,previous:-1,hits:0,waveMisses:0,earned:0,rewarded:false,continued:false,roundCounted:false,recordedScore:0,rng:seeded(seed),orb:null,flash:0,feedback:'',feedbackTime:0,elapsed:0};particles=[];$('coach').classList.add('hidden');$('rightBtn').classList.remove('coach-pulse');setScreen(true);resize();spawn();updateHud();lastTime=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(tick);tone(440);haptic();warmAds();}
-  function beginTutorial(mode){if(game&&game.mode!=='tutorial'&&game.phase!=='finished')complete(true);modalType='';$('modal').classList.add('hidden');$('modal').setAttribute('aria-hidden','true');game={mode:'tutorial',tutorialTarget:mode,tutorialStage:0,phase:'playing',score:0,combo:0,fever:0,surgeActive:false,lives:3,time:45,rotation:0,angle:0,gate:0,shield:false,hits:0,elapsed:0,lastRotate:-100,orb:{color:5,prism:false,charged:false,progress:.38,duration:.65,trail:[]},flash:0,feedback:'',feedbackTime:0};particles=[];$('coach').classList.remove('hidden');$('rightBtn').classList.add('coach-pulse');$('coachStep').textContent='01 / 02';$('coachText').textContent='TAP RIGHT TO MATCH';$('callout').textContent='FIRST CATCH';setScreen(true);resize();updateHud();lastTime=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(tick);warmAds();}
-  function finishTutorial(){if(!game||game.mode!=='tutorial')return;const mode=game.tutorialTarget;data.tutorialDone=true;save();start(mode,true);}
-  function home(){if(game&&game.mode!=='tutorial'&&game.phase!=='finished')complete(true);game=null;particles=[];$('coach').classList.add('hidden');$('rightBtn').classList.remove('coach-pulse');setScreen(false);updateHome();cancelAnimationFrame(frame);}
-  function rotate(direction){if(!game||game.phase!=='playing')return;game.rotation+=direction;game.lastRotate=game.elapsed;haptic();tone(270+((game.rotation%6+6)%6)*35,.045,'triangle',.022);if(game.mode==='tutorial'&&game.tutorialStage===0&&((6-(game.rotation%6))%6)===5){game.tutorialStage=1;$('coachStep').textContent='01 / 02';$('coachText').textContent='YES! WATCH THE CATCH';$('rightBtn').classList.remove('coach-pulse');tone(620,.15);}}
-  function burst(color,count=15){if(reduced())return;const x=width/2,r=Math.min(width*.435,height*.405,215),y=height*.53+(game.gate?1:-1)*r*.866;for(let i=0;i<count;i++){const a=Math.PI*2*i/count+Math.random()*.3,s=45+Math.random()*135;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.48+Math.random()*.35,max:.8,color});}}
-  function collision(){const orb=game.orb,target=((6+3*game.gate-(game.rotation%6))%6);const good=orb.prism||orb.color===target;
-    if(good){game.hits++;data.stats.hits++;data.quests.hits++;game.combo++;data.stats.comboMax=Math.max(data.stats.comboMax,game.combo);data.quests.combo=Math.max(data.quests.combo,game.combo);if(game.combo===8)game.fever=7;const activeFever=game.fever>0;if(activeFever)game.fever--;const multi=Math.min(5,1+Math.floor((game.combo-1)/5)+(activeFever?1:0));const points=(orb.prism?20:10)*multi*(game.mode==='blitz'?2:1);game.score+=points;let sparks=(orb.prism?5:orb.charged?7:orb.echoReply?3:game.mode==='blitz'?2:1)+(activeFever?2:0);if(game.combo%5===0)sparks+=5;if(game.hits%8===0){sparks+=game.waveMisses===0?12:4;game.waveMisses=0;game.feedback='WAVE BONUS';}else game.feedback=orb.echoReply?'ECHO BONUS':orb.charged?'SPARK DOT':activeFever?'FEVER':`+${points}`;data.coins+=sparks;game.earned+=sparks;game.flash=.24;burst(orb.prism?'#fff':COLORS[orb.color],orb.charged?25:15);tone(460+game.combo*24,.12,'sine',.07);haptic('light');if(game.mode==='rush')game.time=Math.min(60,game.time+.7);if(game.mode==='mirror')game.gate=1-game.gate;if(orb.echo)game.echoPending=orb.color;if(game.combo===8)tone(880,.18,'triangle',.06);
-    }else{game.combo=0;game.fever=0;game.waveMisses++;game.flash=.35;game.feedback=game.mode==='zen'?'TRY AGAIN':game.shield?'SHIELD!':'MISS';tone(150,.22,'sawtooth',.035);haptic('heavy');if(game.shield)game.shield=false;else if(game.mode==='rush')game.time=Math.max(0,game.time-3);else if(game.mode!=='zen')game.lives--;}
-    game.feedbackTime=.65;save();updateHud();if(game.lives<=0||game.time<=0){complete(false);return;}spawn();
+  function goHome() {
+    if (adPending) return;
+    run = null;
+    particles = [];
+    screen = "home";
+    $("home").classList.remove("hidden");
+    $("play").classList.add("hidden");
+    $("modal").classList.add("hidden");
+    modal = "";
+    homeUpdate();
+    resize();
   }
-  function complete(early){if(!game||game.phase==='finished')return;game.phase='finished';if(!game.roundCounted){data.stats.rounds++;data.quests.rounds++;game.roundCounted=true;}data.stats.totalScore+=game.score-game.recordedScore;game.recordedScore=game.score;let best=false;const key=game.mode;if(key==='daily'){if(game.score>data.dailyBest){data.dailyBest=game.score;best=true;}}else if(game.score>data.bests[key]){data.bests[key]=game.score;best=true;}
-    const newBonus=Math.max(0,Math.floor(game.score/100)-(game.bonusPaid||0));game.bonusPaid=(game.bonusPaid||0)+newBonus;data.coins+=newBonus;game.earned+=newBonus;save();updateHome();if(early)return;const title=best&&game.score>0?'NEW BEST':game.mode==='rush'?'TIME UP':'RUN OVER';const canContinue=!game.continued&&game.mode!=='zen';showModal('result',`<span class="sub">${MODE[key]} · ${game.hits} CATCHES</span><h2 id="modalTitle">${title}</h2><div class="big-score">${game.score.toLocaleString()}</div><div class="stats"><span class="stat">BEST<b>${(key==='daily'?data.dailyBest:data.bests[key]).toLocaleString()}</b></span><span class="stat">SPARKS<b>+${game.earned}</b></span></div>${canContinue?`<div class="reward-options"><button class="coin-option" data-action="continue-coins" ${data.coins<60?'disabled':''}>✦ CONTINUE · 60 SPARKS</button>${window.BouncingDotAds?.available()?'<button class="ad-option" data-action="continue-ad">▶ WATCH AD · CONTINUE</button>':''}</div>`:''}<div class="modal-actions"><button class="secondary" data-action="home">HOME</button><button class="primary" data-action="retry">PLAY AGAIN</button></div><button class="share-row" data-action="share">Share score</button>`);haptic('heavy');
+  function resize() {
+    const box = $("app").getBoundingClientRect();
+    sceneW = box.width;
+    sceneH = box.height;
+    scale = Math.min(window.devicePixelRatio || 1, 2);
+    scene.width = sceneW * scale;
+    scene.height = sceneH * scale;
+    sc.setTransform(scale, 0, 0, scale, 0, 0);
+    const a = $("arena").getBoundingClientRect();
+    arenaW = a.width;
+    arenaH = a.height;
+    canvas.width = arenaW * scale;
+    canvas.height = arenaH * scale;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    if (screen === "home") {
+      const stage = document
+        .querySelector(".home-stage")
+        .getBoundingClientRect();
+      homeGeometry = { top: stage.top - box.top, height: stage.height };
+    }
   }
-  function continueRun(){if(!game||game.phase!=='finished'||game.continued)return;game.continued=true;game.phase='playing';game.lives=1;game.time=Math.max(12,game.time);game.combo=0;game.fever=0;game.orb=null;spawn();$('modal').classList.add('hidden');$('modal').setAttribute('aria-hidden','true');modalType='';updateHud();lastTime=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(tick);notify('BACK IN THE RUN!');}
-  function pause(){if(!game||game.phase!=='playing')return;game.phase='paused';cancelAnimationFrame(frame);showModal('pause',`<span class="sub">${MODE[game.mode]}</span><h2 id="modalTitle">Taking a breather?</h2><p>Your round is paused. The dot will wait for you.</p><div class="stats"><span class="stat">Score<b>${game.score.toLocaleString()}</b></span><span class="stat">Combo<b>${game.combo}</b></span></div><div class="modal-actions"><button class="secondary" data-action="home">End run</button><button class="primary" data-action="resume">Resume →</button></div>`);}
-  function tutorial(){showModal('tutorial',`<span class="sub">HOW TO</span><h2 id="modalTitle">MATCH THE DOT</h2><p>Tap left or right to turn the ring. Match the incoming dot's color or number at the target gate.</p><p>Mirror swaps between top and bottom. ✦ matches anything. Gold dots pay extra. Eight catches trigger FEVER.</p><div class="modal-actions"><button class="secondary" data-action="close">GOT IT</button><button class="primary" data-action="play-classic">PLAY</button></div>`);}
-  function settings(){if(game?.phase==='playing'){game.phase='paused';cancelAnimationFrame(frame);}showModal('settings',`<span class="sub">MAKE IT YOURS</span><h2 id="modalTitle">Settings</h2><div class="settings-row"><span>Sound<small>Soft arcade feedback</small></span><button class="toggle ${data.sound?'on':''}" data-toggle="sound">${data.sound?'ON':'OFF'}</button></div><div class="settings-row"><span>Haptics<small>On supported devices</small></span><button class="toggle ${data.haptics?'on':''}" data-toggle="haptics">${data.haptics?'ON':'OFF'}</button></div><div class="settings-row"><span>Number labels<small>Keep color numbers visible</small></span><button class="toggle ${data.numberLabels?'on':''}" data-toggle="numberLabels">${data.numberLabels?'ON':'AUTO'}</button></div><div class="settings-row"><span>Motion effects<small>System reduced motion is respected</small></span><button class="toggle ${data.motion?'on':''}" data-toggle="motion">${data.motion?'ON':'OFF'}</button></div><div class="modal-actions"><button class="secondary" data-action="tutorial">Replay lesson</button><button class="primary" data-action="close">Done</button></div>`);}
-  function collection(){if(game?.phase==='playing'){game.phase='paused';cancelAnimationFrame(frame);}showModal('collection',`<span class="sub">✦ ${data.coins} SPARKS</span><h2 id="modalTitle">SPARK SHOP</h2><div class="shop-perks"><button class="perk" data-perk="shield" ${data.coins<35||data.inventory.shield>=9?'disabled':''}><b>◈ SHIELD · ${data.inventory.shield}</b><small>Block one miss next run</small><strong>✦ 35</strong></button><button class="perk" data-perk="focus" ${data.coins<40||data.inventory.focus>=9?'disabled':''}><b>◷ FOCUS · ${data.inventory.focus}</b><small>Slow first 8 dots</small><strong>✦ 40</strong></button></div><span class="sub">DOT TRAILS</span><div class="skin-grid">${SKINS.map(s=>`<button class="skin ${s.id===data.skin?'active':''}" data-skin="${s.id}"><span class="swatch" style="color:${s.color}"></span><span><b>${s.name}</b><small>${data.unlocked.includes(s.id)?s.id===data.skin?'Equipped':'Owned':`✦ ${s.cost}`}</small></span></button>`).join('')}</div><div class="modal-actions"><button class="primary" data-action="close">DONE</button></div>`);}
-  function milestones(){const s=data.stats;const items=[['First bounce','Catch your first dot',s.hits>=1],['Color pilot','Catch 30 dots',s.hits>=30],['Combo keeper','Reach a 10-dot streak',s.comboMax>=10],['Arcade regular','Play 20 rounds',s.rounds>=20],['Century club','Score 100+ in one run',Math.max(...Object.values(data.bests),data.dailyBest)>=100]];showModal('milestones',`<span class="sub">${items.filter(i=>i[2]).length} / ${items.length} COMPLETE</span><h2 id="modalTitle">Milestones</h2><p>Little goals for your next run. Progress stays on this device.</p>${items.map(([name,desc,done])=>`<div class="milestone ${done?'':'dim'}"><span class="symbol">${done?'✦':'◇'}</span><span><b>${name}</b><small>${desc}</small></span></div>`).join('')}<div class="modal-actions"><button class="primary" data-action="close">Keep playing</button></div>`);}
-  function progress(){updateHome();showModal('progress',`<span class="sub">YOUR ARCADE</span><h2 id="modalTitle">Progress</h2><p>Play, catch, collect sparks. Everything here is earned in game.</p><div class="stats"><span class="stat">Best classic<b>${data.bests.classic}</b></span><span class="stat">Dots caught<b>${data.stats.hits}</b></span><span class="stat">Sparks<b>${data.coins}</b></span></div><span class="sub">TODAY'S GOALS</span>${$('quests').innerHTML}<div class="modal-actions"><button class="secondary" data-action="milestones">Milestones</button><button class="primary" data-action="close">Done</button></div>`);}
-  async function shareScore(){if(!game)return;const url=location.href.split('#')[0],text=`I scored ${game.score} in Bouncing Dot: Hexshift. Can you beat it?`;try{if(navigator.share){await navigator.share({title:'Bouncing Dot: Hexshift',text,url});return;}await navigator.clipboard.writeText(`${text} ${url}`);notify('Score link copied');}catch(e){if(e?.name!=='AbortError')notify('Sharing is unavailable here');}}
-  function tick(now){if(!game||game.phase==='finished')return;const dt=Math.min(.05,Math.max(0,(now-lastTime)/1000));lastTime=now;if(game.phase==='playing'){game.elapsed+=dt;if(game.mode==='tutorial'){
-      if(game.tutorialStage>0){game.orb.progress+=dt/game.orb.duration;game.orb.trail.push(game.orb.progress);if(game.orb.trail.length>7)game.orb.trail.shift();if(game.orb.progress>=1){if(game.tutorialStage===1){game.tutorialStage=2;game.score=10;game.flash=.28;burst(COLORS[5],20);game.orb={color:3,prism:false,charged:false,progress:0,duration:2.7,trail:[]};$('coachStep').textContent='02 / 02';$('coachText').textContent='YOUR TURN · MATCH BLUE';updateHud();tone(760,.15);}else if(((6-(game.rotation%6))%6)===game.orb.color){burst(COLORS[3],28);finishTutorial();return;}else{game.orb.progress=0;game.orb.trail=[];$('coachText').textContent='TRY AGAIN · TURN TO BLUE';tone(190,.12);}}}
-    }else{if(game.mode==='rush'){game.time=Math.max(0,game.time-dt);$('timer').textContent=Math.ceil(game.time)+'s';if(game.time<=0){complete(false);return;}}if(game.orb){game.orb.progress+=dt/game.orb.duration;game.orb.trail.push(game.orb.progress);if(game.orb.trail.length>7)game.orb.trail.shift();if(game.orb.progress>=1)collision();}if(game.phase==='finished')return;}
-    game.feedbackTime=Math.max(0,game.feedbackTime-dt);game.flash=Math.max(0,game.flash-dt);}
-    const target=game.rotation*Math.PI/3;game.angle+= (target-game.angle)*Math.min(1,dt*(reduced()?100:15));particles=particles.filter(p=>p.life>0);for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}render(now/1000);frame=requestAnimationFrame(tick);
+  function geometry() {
+    return {
+      x: arenaW / 2,
+      y: arenaH * (run?.tutorial ? 0.62 : 0.53),
+      r: Math.min(arenaW * 0.375, arenaH * (run?.tutorial ? 0.275 : 0.35), 168),
+    };
   }
-  function render(time){if(!game||!width||!height)return;const x=width/2,y=height*.53,r=Math.min(width*.435,height*.405,215);ctx.fillStyle='#0a1930';ctx.fillRect(0,0,width,height);if(arenaArt.complete&&arenaArt.naturalWidth){const scale=Math.max(width/arenaArt.width,height/arenaArt.height),aw=arenaArt.width*scale,ah=arenaArt.height*scale;ctx.globalAlpha=.66;ctx.drawImage(arenaArt,(width-aw)/2+Math.sin(time*.17)*5,(height-ah)/2+Math.cos(time*.13)*9,aw,ah);ctx.globalAlpha=1;}
-    const glow=ctx.createRadialGradient(x,y,10,x,y,Math.max(width,height)*.65);glow.addColorStop(0,game.fever?'#f3aa4338':'#4cb7d42b');glow.addColorStop(.43,'#1a284d25');glow.addColorStop(1,'#111a3511');ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
-    ctx.strokeStyle='#ffffff09';ctx.lineWidth=1;for(let i=1;i<=4;i++){ctx.beginPath();ctx.arc(x,y,r*(.39+i*.25),0,Math.PI*2);ctx.stroke();}
-    for(let i=0;i<22;i++){const sx=((i*97+time*(i%3+1)*4)%width),sy=((i*173+time*(i%5+1)*3)%height);ctx.fillStyle='#ffffff'+(i%4===0?'2b':'12');ctx.fillRect(sx,sy,1.4,1.4);}
-    // Slow orbital arcs and a beat at the active gate keep the arena alive between hits.
-    ctx.save();ctx.translate(x,y);ctx.rotate(time*.13);ctx.strokeStyle=game.fever?'#ffdf8a66':'#6ce5e755';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,r*1.28,-.42,.39);ctx.stroke();ctx.beginPath();ctx.arc(0,0,r*1.28,Math.PI-.4,Math.PI+.34);ctx.stroke();ctx.restore();
-    ctx.save();ctx.globalAlpha=.35+.25*Math.sin(time*5);ctx.strokeStyle=game.gate?'#ffd98a':'#7debf1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y+(game.gate?1:-1)*r*.866,18+Math.sin(time*5)*3,0,Math.PI*2);ctx.stroke();ctx.restore();
-    ctx.save();ctx.translate(x,y);ctx.rotate(game.angle);for(let i=0;i<6;i++){const a=-Math.PI*2/3+i*Math.PI/3,b=a+Math.PI/3,ax=Math.cos(a)*r,ay=Math.sin(a)*r,bx=Math.cos(b)*r,by=Math.sin(b)*r;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.strokeStyle=COLORS[i]+'4a';ctx.lineWidth=23;ctx.lineCap='round';ctx.stroke();ctx.shadowColor=COLORS[i];ctx.shadowBlur=24;ctx.strokeStyle=COLORS[i];ctx.lineWidth=11;ctx.stroke();ctx.shadowBlur=0;}ctx.restore();
-    const showLabels=game.mode==='tutorial'||data.numberLabels||game.hits<2||game.elapsed-game.lastRotate<.55;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 12px system-ui';if(showLabels)for(let i=0;i<6;i++){const a=-Math.PI/2+(i*Math.PI/3)+game.angle,mx=x+Math.cos(a)*r*.75,my=y+Math.sin(a)*r*.75;ctx.fillStyle='#07132bd9';ctx.beginPath();ctx.arc(mx,my,12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(String(i+1),mx,my+.5);}
-    ctx.strokeStyle='#d8eaff9c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-24,y+(game.gate?1:-1)*(r*.92+24));ctx.lineTo(x,y+(game.gate?1:-1)*(r*.92+37));ctx.lineTo(x+24,y+(game.gate?1:-1)*(r*.92+24));ctx.stroke();
-    if(game.orb){const orb=game.orb,p=Math.max(0,Math.min(1,orb.progress)),oy=y+(game.gate?1:-1)*r*.866*(.08+p*.92),skin=currentSkin().color,color=orb.prism?'#ffffff':COLORS[orb.color];for(let i=0;i<game.orb.trail.length;i++){const v=game.orb.trail[i],ty=y+(game.gate?1:-1)*r*.866*(.08+v*.92);ctx.globalAlpha=(i+1)/game.orb.trail.length*.3;ctx.fillStyle=skin;ctx.beginPath();ctx.arc(x,ty,5+i*.4,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;ctx.shadowColor=orb.charged?'#ffe29a':color;ctx.shadowBlur=orb.charged?38:23;ctx.fillStyle=orb.charged?'#ffe1a3':color;ctx.beginPath();ctx.arc(x,oy,15+Math.sin(time*8)*1.2,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#101a33';ctx.font='900 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';if(showLabels||orb.prism||orb.charged)ctx.fillText(orb.prism?'✦':orb.charged?'✧':String(orb.color+1),x,oy+.5);if(orb.echo||orb.echoReply){ctx.strokeStyle='#b7f7ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,oy,25+Math.sin(time*11)*2,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=.45;ctx.beginPath();ctx.arc(x,oy,31+Math.sin(time*9)*2,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}if(orb.charged){ctx.strokeStyle='#ffe6a4';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,oy,23+Math.sin(time*5)*2,0,Math.PI*2);ctx.stroke();}if(orb.prism){ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,oy,24,0,Math.PI*2);ctx.stroke();}}
-    for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;
-    if(game.feedbackTime>0){ctx.globalAlpha=Math.min(1,game.feedbackTime*3);ctx.textAlign='center';ctx.font='900 20px system-ui';ctx.fillStyle=game.feedback==='MISS'?'#ff8aaa':'#e7f8ff';ctx.fillText(game.feedback,x,y+r*.78);ctx.globalAlpha=1;}
-    if(game.flash>0){const amount=game.flash/.35;ctx.strokeStyle=game.feedback==='MISS'?`rgba(255,105,141,${amount*.65})`:`rgba(117,243,247,${amount*.7})`;ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,y,r*(1.1+(1-amount)*.5),0,Math.PI*2);ctx.stroke();ctx.fillStyle=game.feedback==='MISS'?`rgba(255,75,123,${game.flash*.16})`:`rgba(98,235,246,${game.flash*.14})`;ctx.fillRect(0,0,width,height);}
+  function target() {
+    return (6 + 3 * run.gate - (run.rotation % 6)) % 6;
   }
-  document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>start(b.dataset.mode)));
-  $('settingsBtn').addEventListener('click',settings);$('shopBtn').addEventListener('click',collection);$('helpBtn').addEventListener('click',()=>beginTutorial('classic'));$('missionStrip').addEventListener('click',progress);$('progressBtn').addEventListener('click',progress);$('collectionBtn').addEventListener('click',collection);$('achievementsBtn').addEventListener('click',milestones);$('pauseBtn').addEventListener('click',pause);$('leftBtn').addEventListener('click',()=>rotate(-1));$('rightBtn').addEventListener('click',()=>rotate(1));$('coachSkip').addEventListener('click',finishTutorial);$('modalClose').addEventListener('click',closeModal);
-  $('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeModal();});
-  $('modalBody').addEventListener('click',async e=>{const button=e.target.closest('button');if(!button)return;const action=button.dataset.action;if(action==='close'||action==='resume')closeModal();else if(action==='home'){modalType='';home();$('modal').classList.add('hidden');$('modal').setAttribute('aria-hidden','true');}else if(action==='retry')start(game?.mode||'classic');else if(action==='play-classic')start('classic');else if(action==='tutorial')beginTutorial('classic');else if(action==='milestones')milestones();else if(action==='share')shareScore();else if(action==='continue-coins'&&game?.phase==='finished'&&!game.continued&&data.coins>=60){data.coins-=60;save();updateHome();continueRun();}else if(action==='continue-ad'&&game?.phase==='finished'&&!game.continued&&!game.adPending&&window.BouncingDotAds?.available()){const round=game;round.adPending=true;button.disabled=true;button.textContent='OPENING AD…';try{if(await window.BouncingDotAds.showRewarded()&&game===round&&round.phase==='finished'&&!round.continued&&modalType==='result')continueRun();}catch(_){if(game===round){button.disabled=false;button.textContent='▶ WATCH AD · CONTINUE';notify('Ad unavailable. Use sparks or replay.');}}finally{round.adPending=false;if(game===round&&round.phase==='finished'&&modalType==='result'){button.disabled=false;button.textContent='▶ WATCH AD · CONTINUE';}}}
-    const flag=button.dataset.toggle;if(['sound','haptics','motion','numberLabels'].includes(flag)){data[flag]=!data[flag];save();settings();}
-    const skin=SKINS.find(s=>s.id===button.dataset.skin);if(skin){if(!data.unlocked.includes(skin.id)){if(data.coins<skin.cost){notify(`Need ${skin.cost-data.coins} more sparks`);return;}data.coins-=skin.cost;data.unlocked.push(skin.id);notify(`${skin.name} unlocked!`);}data.skin=skin.id;save();updateHome();collection();haptic();}
-    const perk=button.dataset.perk;if(['shield','focus'].includes(perk)){const cost=perk==='shield'?35:40;if(data.coins>=cost&&data.inventory[perk]<9){data.coins-=cost;data.inventory[perk]++;save();updateHome();collection();tone(660);haptic();}}
+  function warm() {
+    setTimeout(() => window.BouncingDotAds?.prepare?.(), 1000);
+  }
+  function start(mode = modes[selected].id, level = data.level, skip = false) {
+    if (adPending) return;
+    modal = "";
+    $("modal").classList.add("hidden");
+    screen = "play";
+    $("home").classList.add("hidden");
+    $("play").classList.remove("hidden");
+    const tutorial = !data.tutorial && !skip;
+    run = {
+      mode,
+      level,
+      seed: dayNumber(),
+      day: today(),
+      phase: "playing",
+      rotation: 0,
+      angle: 0,
+      gate: 0,
+      hits: 0,
+      misses: 0,
+      score: 0,
+      combo: 0,
+      bestCombo: 0,
+      lives:
+        mode === "blitz" ? 1 : mode === "adventure" && level % 5 === 0 ? 2 : 3,
+      time: 45,
+      elapsed: 0,
+      spawned: 0,
+      goal: Math.min(38, 7 + level * 2),
+      earned: 0,
+      shield: !tutorial && mode !== "zen" && data.shield > 0,
+      continued: false,
+      settled: false,
+      fever: 0,
+      event: "",
+      eventTime: 0,
+      flash: 0,
+      shake: 0,
+      tutorial,
+      tutorialStep: 0,
+      orb: null,
+    };
+    if (run.shield) data.shield--;
+    particles = [];
+    updateWorld(mode, level);
+    spawn();
+    resize();
+    hud();
+    save();
+    warm();
+    sound(540);
+    last = performance.now();
+  }
+  function dailyRandom() {
+    let x = (run.seed += 0x6d2b79f5);
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  }
+  function islandRule(level) {
+    return level % 5 === 0
+      ? "STORM TRIAL"
+      : level % 4 === 0
+        ? "SWITCH ISLAND"
+        : level % 3 === 0
+          ? "GOLDEN ISLE"
+          : "CLOUD GARDEN";
+  }
+  function updateWorld(mode = modes[selected].id, level = data.level) {
+    $("app").classList.toggle(
+      "twilight",
+      ["blitz", "switch", "daily"].includes(mode) ||
+        (mode === "adventure" && Math.floor((level - 1) / 8) % 2 === 1),
+    );
+  }
+  function spawn() {
+    if (!run) return;
+    const n = run.spawned++,
+      echo = run.nextEcho;
+    run.nextEcho = null;
+    const base =
+      run.mode === "blitz"
+        ? 1.05
+        : run.mode === "adventure" && run.level % 5 === 0
+          ? 1.25
+          : run.mode === "zen"
+            ? 2.25
+            : run.mode === "adventure"
+              ? Math.max(1.2, 1.72 - run.level * 0.025)
+              : 1.65;
+    const surge = !run.tutorial && n > 3 && n % 11 >= 7 && n % 11 <= 9;
+    const duration =
+      Math.max(run.mode === "blitz" ? 0.48 : 0.63, base - n * 0.018) *
+      (surge ? 0.77 : 1) *
+      (echo != null ? 0.65 : 1);
+    let color =
+      echo != null
+        ? (echo + 1) % 6
+        : Math.floor(
+            (run.mode === "daily" ? dailyRandom() : Math.random()) * 6,
+          );
+    if (run.tutorial) color = run.tutorialStep === 0 ? 5 : 3;
+    run.orb = {
+      color,
+      p: run.tutorial && run.tutorialStep === 0 ? 0.32 : 0,
+      duration,
+      prism: !run.tutorial && n > 0 && n % 13 === 0,
+      gold:
+        !run.tutorial &&
+        n > 0 &&
+        (n % 8 === 0 ||
+          (run.mode === "adventure" && run.level % 3 === 0 && n % 3 === 0)),
+      echo: !run.tutorial && n > 0 && n % 7 === 0,
+      reply: echo != null,
+    };
+    run.surge = surge;
+    if (surge && n % 11 === 7) announce("WIND RUSH!");
+    if (echo != null) announce("ECHO CATCH!");
+    hud();
+  }
+  function hud() {
+    if (!run) return;
+    const r = run;
+    $("runLabel").textContent = r.tutorial
+      ? "FIRST FLIGHT"
+      : r.mode === "adventure"
+        ? `LEVEL ${r.level} · ${islandRule(r.level)}`
+        : modes.find((m) => m.id === r.mode).name;
+    $("score").textContent = r.score;
+    $("hearts").textContent =
+      r.mode === "zen"
+        ? "∞"
+        : r.mode === "rush"
+          ? `${Math.ceil(r.time)}s`
+          : "♥".repeat(Math.max(0, r.lives));
+    $("runFill").style.width =
+      (r.mode === "adventure"
+        ? Math.min(100, (r.hits / r.goal) * 100)
+        : r.mode === "rush"
+          ? (r.time / 45) * 100
+          : Math.min(100, ((r.combo % 8) / 8) * 100)) + "%";
+    $("runGoal").textContent =
+      r.mode === "adventure"
+        ? `${r.hits} / ${r.goal} CATCHES`
+        : r.mode === "rush"
+          ? "BEAT THE CLOCK"
+          : r.fever > 0
+            ? "STAR POWER!"
+            : `${r.combo % 8} / 8 TO STAR POWER`;
+    $("comboBadge").classList.toggle("hidden", r.combo < 3);
+    $("comboBadge").textContent =
+      r.fever > 0
+        ? "✦ STAR POWER ✦"
+        : `${r.combo} IN A ROW · ×${Math.min(4, 1 + Math.floor(r.combo / 4))}`;
+    $("controlHint").innerHTML = r.shield
+      ? "SHIELD<br>READY"
+      : r.mode === "switch" && r.gate
+        ? "MATCH<br>BOTTOM GATE"
+        : "MATCH<br>TOP GATE";
+    $("coach").classList.toggle("hidden", !r.tutorial);
+    if (r.tutorial) {
+      $("coachCount").textContent = `${r.tutorialStep + 1} / 2`;
+      $("coachTitle").textContent = r.tutorialStep
+        ? "YOUR TURN!"
+        : "TURN THE PORTAL";
+      $("coachBody").textContent = r.tutorialStep
+        ? "Match the blue dot with the top gem."
+        : "Tap RIGHT once. Pink meets pink.";
+    }
+  }
+  function turn(dir) {
+    if (!run || run.phase !== "playing" || modal) return;
+    run.rotation += dir;
+    run.lastTurn = run.elapsed;
+    sound(260 + target() * 45, 0.045);
+    haptic();
+  }
+  function announce(text) {
+    run.event = text;
+    run.eventTime = 1.15;
+    $("eventText").textContent = text;
+  }
+  function burst(color, count = 20) {
+    if (reduced()) return;
+    const g = geometry(),
+      y = g.y + (run.gate ? 1 : -1) * g.r * 0.866;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2,
+        v = 30 + Math.random() * 150;
+      particles.push({
+        x: g.x,
+        y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        life: 0.55 + Math.random() * 0.4,
+        color,
+        size: 2 + Math.random() * 5,
+      });
+    }
+  }
+  function catchOrb() {
+    const r = run,
+      o = r.orb,
+      hit = o.prism || r.fever > 0 || target() === o.color;
+    if (r.tutorial) {
+      if (hit) {
+        burst(palette[o.color], 24);
+        sound(790, 0.15);
+        r.score += 10;
+        r.tutorialStep++;
+        if (r.tutorialStep >= 2) {
+          data.tutorial = true;
+          save();
+          const m = r.mode,
+            l = r.level;
+          start(m, l, true);
+          announce("LET’S FLY!");
+          return;
+        }
+        r.rotation = 0;
+        r.angle = 0;
+        spawn();
+      } else {
+        r.orb.p = 0;
+        toast("Turn until the blue gem is at the top.");
+      }
+      hud();
+      return;
+    }
+    if (hit) {
+      r.hits++;
+      r.combo++;
+      r.bestCombo = Math.max(r.bestCombo, r.combo);
+      if (r.combo % 8 === 0) {
+        r.fever = 3;
+        announce("STAR POWER!");
+        sound(1040, 0.2);
+      }
+      const multiplier = Math.min(4, 1 + Math.floor(r.combo / 4)),
+        coins = (o.gold ? 7 : o.reply ? 3 : 1) + (r.fever > 0 ? 2 : 0);
+      r.score += 10 * multiplier * (r.mode === "blitz" ? 2 : 1);
+      r.earned += coins;
+      r.flash = 0.26;
+      burst(o.prism ? "#fff1b5" : palette[o.color], o.gold ? 32 : 20);
+      sound(520 + Math.min(500, r.combo * 35), 0.1);
+      haptic();
+      if (r.fever > 0 && r.combo % 8 !== 0) r.fever--;
+      if (o.gold) announce("+7 GOLDEN CATCH!");
+      if (o.echo) r.nextEcho = o.color;
+      if (r.mode === "switch" || (r.mode === "adventure" && r.level % 4 === 0))
+        r.gate = r.gate ? 0 : 1;
+      if (r.mode === "rush") r.time = Math.min(50, r.time + 0.6);
+      if (r.mode === "adventure" && r.hits >= r.goal) {
+        finish(true);
+        return;
+      }
+    } else {
+      r.combo = 0;
+      r.fever = 0;
+      r.misses++;
+      r.shake = 0.24;
+      burst("#ffffff", 12);
+      sound(150, 0.15);
+      if (r.shield) {
+        r.shield = false;
+        announce("SHIELD SAVE!");
+      } else if (r.mode === "rush") {
+        r.time = Math.max(0, r.time - 3);
+        announce("−3 SECONDS");
+      } else if (r.mode !== "zen") r.lives--;
+      if (r.lives <= 0 || r.time <= 0) {
+        finish(false);
+        return;
+      }
+    }
+    spawn();
+    hud();
+  }
+  function settle() {
+    const r = run;
+    if (r.settled) return;
+    r.settled = true;
+    // A run can settle at game over and again after a rewarded continue. Deposit
+    // only the difference from the last settlement; the first result stays earned.
+    const hitDelta = r.hits - (r.bankedHits || 0),
+      coinDelta = r.earned - (r.bankedCoins || 0);
+    data.coins += coinDelta;
+    data.xp += hitDelta;
+    data.chest += hitDelta;
+    data.stats.hits += hitDelta;
+    refreshDay();
+    data.quests.hits += hitDelta;
+    if (!r.counted) {
+      data.stats.runs++;
+      data.quests.runs++;
+      r.counted = true;
+    }
+    data.stats.combo = Math.max(data.stats.combo, r.bestCombo);
+    data.quests.combo = Math.max(data.quests.combo, r.bestCombo);
+    const recordKey = r.mode === "daily" ? "daily-" + r.day : r.mode;
+    data.bests[recordKey] = Math.max(data.bests[recordKey] || 0, r.score);
+    r.bankedHits = r.hits;
+    r.bankedCoins = r.earned;
+    save();
+    homeUpdate();
+  }
+  function finish(win) {
+    if (!run || run.phase === "finished") return;
+    run.phase = "finished";
+    run.win = win;
+    run.stars = win ? (run.misses === 0 ? 3 : run.misses === 1 ? 2 : 1) : 0;
+    if (win && run.mode === "adventure") {
+      const old = data.stars[run.level] || 0;
+      data.stars[run.level] = Math.max(old, run.stars);
+      if (!old) run.earned += 20 + run.level * 3;
+      data.level = Math.max(data.level, run.level + 1);
+    }
+    settle();
+    result();
+    sound(win ? 880 : 240, 0.2);
+  }
+  function result() {
+    const r = run;
+    show(
+      "result",
+      `<div class="eyebrow">${r.mode === "adventure" ? `ISLAND ${r.level}` : modes.find((m) => m.id === r.mode).name}</div><h2 id="modalTitle">${r.win ? "Beautiful flight!" : r.mode === "zen" ? "A moment well spent" : r.mode === "rush" ? "Time’s up!" : "One more flight?"}</h2><div class="stars">${[1, 2, 3].map((i) => icon("star", i > r.stars && r.mode === "adventure" ? "off" : r.mode !== "adventure" && i > Math.min(3, Math.floor(r.hits / 8)) ? "off" : "")).join("")}</div><div class="result-score">${r.score}</div><div class="result-stats"><div>CATCHES<b>${r.hits}</b></div><div>BEST STREAK<b>${r.bestCombo}</b></div><div>COINS<b>+${r.earned}</b></div></div>${r.win ? `<button class="button" data-action="next">NEXT ISLAND →</button>` : `<button class="button" data-action="retry">FLY AGAIN</button>`}${!r.win && !r.continued && r.mode !== "zen" ? `<div class="button-row"><button class="button purple" data-action="continue-coins" ${data.coins < 60 ? "disabled" : ""}>Continue · 60 ${icon("coin")}</button>${window.BouncingDotAds?.available() ? '<button class="button ad" data-action="continue-ad">▶ Watch ad<br>+1 life · keep your run</button>' : ""}</div>` : ""}<div class="button-row"><button class="button quiet" data-action="home">HOME</button><button class="button quiet" data-action="share">SHARE SCORE</button></div>`,
+    );
+  }
+  function resumeRun() {
+    const r = run;
+    if (!r || r.phase !== "finished" || r.continued) return;
+    r.continued = true;
+    r.phase = "playing";
+    r.lives = 1;
+    r.time = Math.max(15, r.time);
+    r.combo = 0;
+    r.settled = false;
+    $("modal").classList.add("hidden");
+    modal = "";
+    spawn();
+    hud();
+    last = performance.now();
+    announce("BACK IN THE SKY!");
+  }
+
+  function pause() {
+    if (!run || run.phase !== "playing") return;
+    run.phase = "paused";
+    show(
+      "pause",
+      `${icon("orb", "big-art")}<h2 id="modalTitle">Catch your breath</h2><p class="subtitle">Your dot will wait for you.</p><button class="button" data-action="close">KEEP FLYING</button><button class="button blue" data-action="restart">START OVER</button><button class="button quiet" data-action="end-run">END THIS RUN</button>`,
+    );
+  }
+  function settings() {
+    if (run?.phase === "playing") run.phase = "paused";
+    show(
+      "settings",
+      `<div class="eyebrow">A LITTLE MORE YOU</div><h2 id="modalTitle">Settings</h2>${[
+        ["music", "star", "Music", "A little melody for the sky"],
+        ["sound", "sound", "Sound", "Handmade arcade tones"],
+        ["motion", "orb", "Motion", "Floating scenery and celebrations"],
+        ["haptics", "bolt", "Haptics", "A little tap on every turn"],
+        ["labels", "target", "Color symbols", "Extra shapes on every gem"],
+      ]
+        .map(
+          ([key, i, title, desc]) =>
+            `<div class="setting">${icon(i)}<span>${title}<small>${desc}</small></span><button class="toggle ${data[key] ? "on" : ""}" data-toggle="${key}">${data[key] ? "ON" : "OFF"}</button></div>`,
+        )
+        .join(
+          "",
+        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.0 · Progress saved on this device.</p>`,
+    );
+  }
+  function collection() {
+    show(
+      "collection",
+      `<div class="eyebrow">LITTLE DOTS, BIG PERSONALITY</div><h2 id="modalTitle">Your sky crew</h2><p class="subtitle">Unlock a friend. Make every flight yours.</p><div class="grid">${skins.map((s) => `<button class="item-card ${data.skin === s.id ? "selected" : ""}" data-skin="${s.id}"><div class="orb-preview" style="--orb:${s.color};--orb-dark:${s.dark}"></div><b>${s.name}</b><small>${data.owned.includes(s.id) ? (data.skin === s.id ? "✓ Flying with you" : "Tap to equip") : `${s.cost} coins`}</small></button>`).join("")}</div><button class="button" data-action="close">LET’S FLY</button>`,
+    );
+  }
+  function shop() {
+    show(
+      "shop",
+      `<div class="eyebrow">${data.coins} COINS TO MAKE YOURS</div><h2 id="modalTitle">Cloud market</h2><div class="grid"><button class="item-card" data-buy="shield">${icon("shield")}<b>Cloud shield</b><small>Save one miss next run<br>35 coins · Owned ${data.shield}</small></button><button class="item-card" data-action="collection">${icon("orb")}<b>Meet the crew</b><small>Six collectible friends<br>From 90 coins</small></button>${[
+        { id: "petal", name: "Petal trail", icon: "gift", cost: 120 },
+        { id: "star", name: "Stardust trail", icon: "star", cost: 180 },
+      ]
+        .map(
+          (t) =>
+            `<button class="item-card ${data.trail === t.id ? "selected" : ""}" data-trail="${t.id}">${icon(t.icon)}<b>${t.name}</b><small>${data.trails.includes(t.id) ? (data.trail === t.id ? "✓ Equipped" : "Tap to equip") : `${t.cost} coins`}</small></button>`,
+        )
+        .join(
+          "",
+        )}</div><button class="button purple" data-action="daily">${icon("gift")} DAILY GIFT</button><button class="button" data-action="close">DONE</button>`,
+    );
+  }
+  function questDefs() {
+    return [
+      {
+        key: "hits",
+        goal: 20,
+        reward: 30,
+        title: "Catch a little sunshine",
+        desc: "Catch 20 dots",
+        icon: "orb",
+      },
+      {
+        key: "runs",
+        goal: 3,
+        reward: 25,
+        title: "Back for more",
+        desc: "Finish 3 runs",
+        icon: "map",
+      },
+      {
+        key: "combo",
+        goal: 8,
+        reward: 40,
+        title: "Find your rhythm",
+        desc: "Catch 8 in a row",
+        icon: "bolt",
+      },
+    ];
+  }
+  function quests() {
+    refreshDay();
+    show(
+      "quests",
+      `<div class="eyebrow">A FRESH REASON TO FLY</div><h2 id="modalTitle">Today’s quests</h2><p class="subtitle">New goals every day. Coins earned by playing.</p>${questDefs()
+        .map(
+          (q, i) =>
+            `<div class="quest-row">${icon(q.icon)}<div><b>${q.title}</b><small>${q.desc} · ${Math.min(q.goal, data.quests[q.key])}/${q.goal}</small><span class="meter"><i style="width:${Math.min(100, (data.quests[q.key] / q.goal) * 100)}%"></i></span></div><button data-quest="${i}" ${data.quests.claimed.includes(i) || data.quests[q.key] < q.goal ? "disabled" : ""}>${data.quests.claimed.includes(i) ? "✓" : `+${q.reward}`}</button></div>`,
+        )
+        .join(
+          "",
+        )}<button class="button purple" data-action="daily">OPEN DAILY GIFTS</button><button class="button" data-action="close">BACK TO THE SKY</button>`,
+    );
+  }
+  function daily() {
+    const next =
+      data.daily.last === dayNumber()
+        ? data.daily.streak - 1
+        : data.daily.last === dayNumber() - 1
+          ? data.daily.streak % 7
+          : 0;
+    show(
+      "daily",
+      `${icon("gift", "big-art")}<h2 id="modalTitle">A gift from the sky</h2><p class="subtitle">One gift each day. Seven days of little wins.</p><div class="daily-grid">${[15, 20, 25, 30, 40, 50, 100].map((n, i) => `<div class="daily-day ${i === next ? "current" : ""} ${i < next ? "claimed" : ""}">DAY ${i + 1}${icon(i === 6 ? "chest" : "coin")}+${n}</div>`).join("")}</div><button class="button" data-action="claim-daily" ${data.daily.last === dayNumber() ? "disabled" : ""}>${data.daily.last === dayNumber() ? "COME BACK TOMORROW" : `CLAIM ${[15, 20, 25, 30, 40, 50, 100][next]} COINS`}</button><button class="button quiet" data-action="close">BACK</button>`,
+    );
+  }
+  function chest() {
+    show(
+      "chest",
+      `${chestArt("big-art")}<h2 id="modalTitle">Sky chest</h2><p class="subtitle">Every catch fills it. Every chest holds 50 coins<br>and a cloud shield. Keep what you earn.</p><div class="reward-display">${Math.min(data.chest, 40)} / 40</div><span class="meter"><i style="width:${Math.min(100, (data.chest / 40) * 100)}%"></i></span><button class="button" data-action="claim-chest" ${data.chest < 40 ? "disabled" : ""}>${data.chest >= 40 ? "OPEN YOUR CHEST" : "KEEP CATCHING"}</button><button class="button quiet" data-action="close">BACK</button>`,
+    );
+  }
+  function journey(page = Math.floor((data.level - 1) / 8) * 8) {
+    if (typeof page !== "number") page = Math.floor((data.level - 1) / 8) * 8;
+    const positions = [
+      [23, 13],
+      [65, 20],
+      [77, 41],
+      [36, 43],
+      [20, 65],
+      [63, 66],
+      [77, 87],
+      [35, 89],
+    ];
+    show(
+      "journey",
+      `<div class="eyebrow">${(page / 8) % 2 ? "MOONLIT MEADOWS" : "THE FLOATING ISLES"} · WORLD ${page / 8 + 1}</div><h2 id="modalTitle">Your journey</h2><div class="journey-map ${(page / 8) % 2 ? "night-map" : ""}"><svg class="journey-path" viewBox="0 0 300 320" preserveAspectRatio="none"><path d="M69 42 C110 30 205 37 195 64 S270 120 231 131 S55 106 108 138 S26 190 60 208 S228 180 189 211 S270 260 231 278 S135 300 105 285" fill="none" stroke="#fff9d699" stroke-width="11" stroke-linecap="round"/><path d="M69 42 C110 30 205 37 195 64 S270 120 231 131 S55 106 108 138 S26 190 60 208 S228 180 189 211 S270 260 231 278 S135 300 105 285" fill="none" stroke="#b99a6f" stroke-width="2" stroke-dasharray="3 7"/></svg>${positions
+        .map(([x, y], i) => {
+          const n = page + i + 1;
+          return `<button style="left:${x}%;top:${y}%" class="level-node ${n === data.level ? "current" : ""}" data-level="${n}" aria-label="Level ${n}${n > data.level ? " locked" : ""}" ${n > data.level ? "disabled" : ""}>${n}<small>${"★".repeat(data.stars[n] || 0) || "·"}</small></button>`;
+        })
+        .join(
+          "",
+        )}</div><div class="world-nav"><button data-world="${Math.max(0, page - 8)}" ${page === 0 ? "disabled" : ""}>‹ Previous</button><span>ISLANDS ${page + 1}–${page + 8}</span><button data-world="${page + 8}" ${page + 8 >= data.level ? "disabled" : ""}>Next ›</button></div><p class="subtitle">${islandRule(data.level)} · ${Object.values(data.stars).reduce((a, b) => a + b, 0)} stars collected</p><button class="button" data-action="play-adventure">CONTINUE LEVEL ${data.level}</button><button class="button quiet" data-action="close">BACK</button>`,
+    );
+  }
+  function rewardCoins(n) {
+    data.coins += n;
+    save();
+    homeUpdate();
+    for (let i = 0; i < (reduced() ? 0 : 12); i++) {
+      const e = document.createElement("span");
+      e.className = "flying-coin";
+      e.innerHTML = icon("coin");
+      e.style.left = sceneW * 0.5 + (Math.random() - 0.5) * 70 + "px";
+      e.style.top = sceneH * 0.5 + (Math.random() - 0.5) * 70 + "px";
+      e.style.setProperty("--dx", -sceneW * 0.15 + "px");
+      e.style.setProperty("--dy", -sceneH * 0.45 + "px");
+      e.style.animationDelay = i * 0.03 + "s";
+      $("rewardFx").appendChild(e);
+      setTimeout(() => e.remove(), 1500);
+    }
+    sound(920, 0.2);
+  }
+  async function adContinue(button) {
+    if (adPending || !run || run.continued) return;
+    const original = run;
+    adPending = true;
+    musicSync();
+    button.disabled = true;
+    button.textContent = "Opening ad…";
+    try {
+      const success = await window.BouncingDotAds.showRewarded();
+      if (success && run === original) resumeRun();
+    } catch (_) {
+      toast("Ad unavailable. Your coins are safe.");
+    } finally {
+      adPending = false;
+      musicSync();
+      if (run === original && run.phase === "finished") result();
+    }
+  }
+  const actions = {
+    home: goHome,
+    close,
+    settings,
+    collection,
+    shop,
+    quests,
+    daily,
+    chest,
+    journey,
+    play: () => start(),
+    "play-adventure": () => start("adventure"),
+    left: () => turn(-1),
+    right: () => turn(1),
+    pause,
+    retry: () => start(run.mode, run.level, true),
+    restart: () => start(run.mode, run.level, true),
+    next: () => start("adventure", run.level + 1, true),
+    "skip-tutorial": () => {
+      data.tutorial = true;
+      save();
+      start(run.mode, run.level, true);
+    },
+    lesson: () => {
+      data.tutorial = false;
+      start("adventure", data.level);
+    },
+    "end-run": () => {
+      if (run) {
+        run.tutorial ? goHome() : finish(false);
+      }
+    },
+    "mode-prev": () => {
+      selected = (selected + modes.length - 1) % modes.length;
+      homeUpdate();
+      sound(400);
+    },
+    "mode-next": () => {
+      selected = (selected + 1) % modes.length;
+      homeUpdate();
+      sound(450);
+    },
+    "continue-coins": () => {
+      if (run?.phase === "finished" && !run.continued && data.coins >= 60) {
+        data.coins -= 60;
+        save();
+        homeUpdate();
+        resumeRun();
+      }
+    },
+    "continue-ad": adContinue,
+    "claim-chest": () => {
+      if (data.chest >= 40) {
+        data.chest -= 40;
+        data.shield++;
+        data.chests++;
+        rewardCoins(50);
+        show(
+          "reward",
+          `${chestArt("big-art")}<h2 id="modalTitle">A sky full of treasures!</h2><div class="reward-display">${icon("coin")}+50</div><p class="subtitle">+1 Cloud shield · Ready for your next flight</p><button class="button" data-action="close">LOVELY!</button>`,
+        );
+      }
+    },
+    "claim-daily": () => {
+      const d = dayNumber();
+      if (data.daily.last === d) return;
+      data.daily.streak =
+        data.daily.last === d - 1 ? (data.daily.streak % 7) + 1 : 1;
+      data.daily.last = d;
+      const n = [15, 20, 25, 30, 40, 50, 100][data.daily.streak - 1];
+      rewardCoins(n);
+      daily();
+      toast(`+${n} coins. See you tomorrow!`);
+    },
+    share: async () => {
+      const text = `I scored ${run?.score || 0} in Bouncing Dot: Skybound!`,
+        url = location.href.split("#")[0];
+      try {
+        if (navigator.share)
+          await navigator.share({ title: "Bouncing Dot: Skybound", text, url });
+        else {
+          await navigator.clipboard.writeText(`${text} ${url}`);
+          toast("Score link copied!");
+        }
+      } catch (_) {}
+    },
+  };
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    const action = b.dataset.action;
+    if (action) actions[action]?.(b);
+    musicSync(true);
+    if (b.dataset.mode != null) {
+      selected = Number(b.dataset.mode);
+      homeUpdate();
+    }
+    if (b.dataset.toggle) {
+      data[b.dataset.toggle] = !data[b.dataset.toggle];
+      musicSync(true);
+      save();
+      homeUpdate();
+      settings();
+    }
+    if (b.dataset.skin) {
+      const s = skins.find((s) => s.id === b.dataset.skin);
+      if (!data.owned.includes(s.id)) {
+        if (data.coins < s.cost) {
+          toast(`${s.cost - data.coins} more coins to meet ${s.name}`);
+          return;
+        }
+        data.coins -= s.cost;
+        data.owned.push(s.id);
+        sound(800);
+      }
+      data.skin = s.id;
+      save();
+      homeUpdate();
+      collection();
+    }
+    if (b.dataset.buy === "shield") {
+      if (data.coins < 35) {
+        toast("35 coins unlock a cloud shield");
+        return;
+      }
+      if (data.shield >= 9) {
+        toast("Your shield pouch is full");
+        return;
+      }
+      data.coins -= 35;
+      data.shield++;
+      save();
+      homeUpdate();
+      shop();
+      sound(750);
+    }
+    if (b.dataset.trail) {
+      const t = b.dataset.trail,
+        cost = t === "star" ? 180 : 120;
+      if (!data.trails.includes(t)) {
+        if (data.coins < cost) {
+          toast(`${cost - data.coins} more coins to unlock`);
+          return;
+        }
+        data.coins -= cost;
+        data.trails.push(t);
+      }
+      data.trail = t;
+      save();
+      homeUpdate();
+      shop();
+    }
+    if (b.dataset.quest != null) {
+      const i = Number(b.dataset.quest),
+        q = questDefs()[i];
+      if (
+        q &&
+        data.quests[q.key] >= q.goal &&
+        !data.quests.claimed.includes(i)
+      ) {
+        data.quests.claimed.push(i);
+        rewardCoins(q.reward);
+        quests();
+      }
+    }
+    if (b.dataset.world != null) journey(Number(b.dataset.world));
+    if (b.dataset.level) start("adventure", Number(b.dataset.level), true);
   });
-  function claim(e){const b=e.target.closest('[data-claim]');if(!b)return;const i=Number(b.dataset.claim),values=[data.quests.rounds,data.quests.hits,data.quests.combo],targets=[3,12,5];if(values[i]>=targets[i]&&!data.quests.claimed.includes(i)){data.quests.claimed.push(i);data.coins+=[15,20,25][i];save();updateHome();progress();notify('Sparks claimed!');tone(700);}}
-  $('quests').addEventListener('click',claim);$('modalBody').addEventListener('click',claim);
-  let pointer=null;canvas.addEventListener('pointerdown',e=>{pointer={x:e.clientX,y:e.clientY};canvas.setPointerCapture?.(e.pointerId);});canvas.addEventListener('pointerup',e=>{if(!pointer)return;const dx=e.clientX-pointer.x;rotate(Math.abs(dx)>25?Math.sign(dx):e.clientX<canvas.getBoundingClientRect().left+width/2?-1:1);pointer=null;});canvas.addEventListener('pointercancel',()=>pointer=null);
-  document.addEventListener('keydown',e=>{if(modalType){if(e.key==='Escape'){e.preventDefault();closeModal();}return;}if(game?.phase==='playing'){if(['ArrowLeft','a','A'].includes(e.key)){e.preventDefault();rotate(-1);}else if(['ArrowRight','d','D'].includes(e.key)){e.preventDefault();rotate(1);}else if(e.code==='Space'||e.key==='Escape'){e.preventDefault();pause();}}});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&game?.phase==='playing')pause();});
-  function fitViewport(){document.documentElement.style.setProperty('--app-height',Math.round(window.visualViewport?.height||window.innerHeight)+'px');resize();}
-  window.addEventListener('resize',fitViewport);window.visualViewport?.addEventListener('resize',fitViewport);if('ResizeObserver'in window)new ResizeObserver(resize).observe(canvas);fitViewport();
-  let telegramReady=false;
-  function telegram(){try{const t=window.Telegram?.WebApp;if(!t||telegramReady)return;telegramReady=true;t.ready();t.expand();t.setBackgroundColor?.('#080c1d');t.setHeaderColor?.('#080c1d');t.disableVerticalSwipes?.();t.onEvent?.('viewportChanged',fitViewport);fitViewport();if(game?.phase==='playing')warmAds();}catch(_){}}
-  window.addEventListener('load',telegram);window.addEventListener('telegramready',telegram);setTimeout(telegram,1400);
-  refreshDay();updateHome();setScreen(false);
-  // Expose a tiny, read-only QA surface for automated smoke checks.
-  Object.defineProperty(window,'BouncingDotQA',{value:Object.freeze({snapshot:()=>({phase:game?.phase||'home',mode:game?.mode||null,score:game?.score||0,lives:game?.lives??null,orbColor:game?.orb?.color??null,topColor:game?((6+3*game.gate-(game.rotation%6))%6):null,gate:game?.gate??null,duration:game?.orb?.duration??null,surgeActive:game?.surgeActive??false,echo:game?.orb?.echo??false,echoReply:game?.orb?.echoReply??false,spawned:game?.spawned??0,shield:game?.shield??null,continued:game?.continued??null,coins:data.coins,inventory:{...data.inventory}})})});
+  let pointer = null;
+  canvas.addEventListener("pointerdown", (e) => {
+    pointer = { x: e.clientX, y: e.clientY };
+    canvas.setPointerCapture?.(e.pointerId);
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (!pointer) return;
+    const dx = e.clientX - pointer.x;
+    turn(
+      Math.abs(dx) > 20
+        ? Math.sign(dx)
+        : e.clientX - canvas.getBoundingClientRect().left < arenaW / 2
+          ? -1
+          : 1,
+    );
+    pointer = null;
+  });
+  canvas.addEventListener("pointercancel", () => (pointer = null));
+  document.addEventListener("keydown", (e) => {
+    if (modal && e.key === "Tab") {
+      const buttons = [
+        $("modal").querySelector(".close"),
+        ...$("modalBody").querySelectorAll("button:not([disabled])"),
+      ].filter((b) => b.getClientRects().length);
+      const first = buttons[0],
+        lastButton = buttons[buttons.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        lastButton?.focus();
+      } else if (!e.shiftKey && document.activeElement === lastButton) {
+        e.preventDefault();
+        first?.focus();
+      }
+      return;
+    }
+
+    if (["ArrowLeft", "ArrowRight", "Space"].includes(e.code))
+      e.preventDefault();
+    if (e.code === "Escape") {
+      modal ? close() : pause();
+      return;
+    }
+    if (modal) return;
+    if (["ArrowLeft", "KeyA"].includes(e.code)) turn(-1);
+    if (["ArrowRight", "KeyD"].includes(e.code)) turn(1);
+    if (e.code === "Space") pause();
+  });
+  document.addEventListener("visibilitychange", () => {
+    musicSync();
+    if (document.hidden && run?.phase === "playing") pause();
+    last = performance.now();
+  });
+  function fit() {
+    document.documentElement.style.setProperty(
+      "--vh",
+      (window.visualViewport?.height || innerHeight) + "px",
+    );
+    resize();
+  }
+  window.addEventListener("resize", fit);
+  window.visualViewport?.addEventListener("resize", fit);
+  let tg = false;
+  function telegram() {
+    if (tg || !window.Telegram?.WebApp) return;
+    tg = true;
+    const t = window.Telegram.WebApp;
+    t.ready();
+    t.expand();
+    t.setHeaderColor?.("#143c68");
+    t.setBackgroundColor?.("#143c68");
+    t.disableVerticalSwipes?.();
+    t.onEvent?.("viewportChanged", fit);
+    if (run) warm();
+  }
+  window.addEventListener("telegramready", telegram);
+  function rounded(c, x, y, w, h, r) {
+    c.beginPath();
+    c.roundRect(x, y, w, h, r);
+  }
+  function star(c, x, y, r, color, rotation = 0) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(rotation);
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5,
+        rr = i % 2 ? r * 0.43 : r;
+      c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+    c.restore();
+  }
+  function orb(c, x, y, r, color, dark, time, face = true) {
+    c.save();
+    c.translate(x, y);
+    const g = c.createRadialGradient(
+      -r * 0.35,
+      -r * 0.45,
+      1,
+      0,
+      r * 0.4,
+      r * 1.5,
+    );
+    g.addColorStop(0, "#fff8df");
+    g.addColorStop(0.22, color);
+    g.addColorStop(1, dark);
+    c.shadowColor = dark + "77";
+    c.shadowBlur = 14;
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(0, 0, r, 0, Math.PI * 2);
+    c.fill();
+    c.shadowBlur = 0;
+    c.lineWidth = 2;
+    c.strokeStyle = "#ffffffac";
+    c.stroke();
+    c.fillStyle = "#fff9";
+    c.beginPath();
+    c.ellipse(-r * 0.32, -r * 0.46, r * 0.27, r * 0.13, -0.6, 0, Math.PI * 2);
+    c.fill();
+    if (face) {
+      const blink = Math.sin(time * 0.77) > 0.994;
+      c.fillStyle = "#25496c";
+      for (const ex of [-0.32, 0.32]) {
+        c.beginPath();
+        c.ellipse(
+          r * ex,
+          r * 0.02,
+          r * 0.085,
+          blink ? 1 : r * 0.12,
+          0,
+          0,
+          Math.PI * 2,
+        );
+        c.fill();
+      }
+      c.strokeStyle = "#25496c";
+      c.lineWidth = Math.max(1.5, r * 0.05);
+      c.lineCap = "round";
+      c.beginPath();
+      c.arc(0, r * 0.12, r * 0.19, 0.2, Math.PI - 0.2);
+      c.stroke();
+      c.fillStyle = "#f291ac66";
+      c.beginPath();
+      c.ellipse(-r * 0.48, r * 0.2, r * 0.13, r * 0.07, 0, 0, Math.PI * 2);
+      c.ellipse(r * 0.48, r * 0.2, r * 0.13, r * 0.07, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    if (face) {
+      const id = skin().id;
+      if (id === "sprout") {
+        c.fillStyle = "#77b94f";
+        c.beginPath();
+        c.ellipse(4, -r - 2, r * 0.28, r * 0.13, -0.5, 0, Math.PI * 2);
+        c.fill();
+      } else if (id === "mellow") {
+        c.fillStyle = "#ffd566";
+        c.strokeStyle = "#fff4be";
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(-r * 0.45, -r * 0.65);
+        c.lineTo(-r * 0.5, -r * 1.15);
+        c.lineTo(-r * 0.12, -r * 0.95);
+        c.lineTo(0, -r * 1.3);
+        c.lineTo(r * 0.18, -r * 0.95);
+        c.lineTo(r * 0.5, -r * 1.15);
+        c.lineTo(r * 0.42, -r * 0.65);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      } else if (id === "luna") {
+        c.fillStyle = "#fff0b8";
+        c.font = `900 ${r * 0.7}px Arial`;
+        c.textAlign = "center";
+        c.fillText("☾", 0, -r * 0.36);
+      } else if (id === "berry") {
+        c.fillStyle = "#e968ae";
+        c.font = `900 ${r * 0.7}px Arial`;
+        c.textAlign = "center";
+        c.fillText("♥", 0, -r * 0.75);
+      }
+    }
+    c.restore();
+  }
+  function drawPortal(c, x, y, r, angle, time, labels = false, fever = false) {
+    c.save();
+    c.translate(x, y);
+    const glow = c.createRadialGradient(0, 0, r * 0.25, 0, 0, r * 1.45);
+    glow.addColorStop(0, fever ? "#ffeaa877" : "#b2eefe66");
+    glow.addColorStop(0.7, "#b2ebff33");
+    glow.addColorStop(1, "#b2ebff00");
+    c.fillStyle = glow;
+    c.beginPath();
+    c.arc(0, 0, r * 1.45, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = "#254a7288";
+    c.lineWidth = 26;
+    c.beginPath();
+    c.arc(0, 5, r * 0.91, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = "#fff1ca";
+    c.lineWidth = 22;
+    c.beginPath();
+    c.arc(0, 0, r * 0.91, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = "#bf93b5";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(0, 0, r * 0.91 - 14, 0, Math.PI * 2);
+    c.stroke();
+    c.save();
+    c.rotate(angle);
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 3,
+        px = Math.cos(a) * r * 0.91,
+        py = Math.sin(a) * r * 0.91;
+      c.save();
+      c.translate(px, py);
+      c.rotate(a + Math.PI / 2);
+      const w = r * 0.54,
+        h = r * 0.28;
+      const points = [
+        [-w * 0.5, 0],
+        [-w * 0.35, -h * 0.5],
+        [w * 0.35, -h * 0.5],
+        [w * 0.5, 0],
+        [w * 0.35, h * 0.5],
+        [-w * 0.35, h * 0.5],
+      ];
+      c.beginPath();
+      points.forEach(([xx, yy], j) =>
+        j ? c.lineTo(xx, yy + 4) : c.moveTo(xx, yy + 4),
+      );
+      c.closePath();
+      c.fillStyle = "#725079";
+      c.fill();
+      c.beginPath();
+      points.forEach(([xx, yy], j) =>
+        j ? c.lineTo(xx, yy) : c.moveTo(xx, yy),
+      );
+      c.closePath();
+      const g = c.createLinearGradient(0, -h * 0.5, 0, h * 0.5);
+      g.addColorStop(0, "#fff3cf");
+      g.addColorStop(0.23, palette[i]);
+      g.addColorStop(1, palette[i]);
+      c.fillStyle = g;
+      c.fill();
+      c.lineWidth = 2.5;
+      c.strokeStyle = "#fff6dc";
+      c.stroke();
+      c.fillStyle = "#ffffff60";
+      c.beginPath();
+      c.moveTo(-w * 0.35, -h * 0.5);
+      c.lineTo(w * 0.35, -h * 0.5);
+      c.lineTo(w * 0.23, -h * 0.1);
+      c.lineTo(-w * 0.23, -h * 0.1);
+      c.closePath();
+      c.fill();
+      c.fillStyle = "#00000012";
+      c.beginPath();
+      c.moveTo(-w * 0.5, 0);
+      c.lineTo(-w * 0.23, h * 0.1);
+      c.lineTo(w * 0.23, h * 0.1);
+      c.lineTo(w * 0.5, 0);
+      c.lineTo(w * 0.35, h * 0.5);
+      c.lineTo(-w * 0.35, h * 0.5);
+      c.closePath();
+      c.fill();
+      if (labels) {
+        c.save();
+        c.rotate(-angle - a - Math.PI / 2);
+        c.fillStyle = "#40516c";
+        c.font = `900 ${Math.max(10, r * 0.105)}px Trebuchet MS`;
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText(["●", "▲", "✚", "◆", "★", "♥"][i], 0, 1);
+        c.restore();
+      }
+      c.restore();
+    }
+    c.restore();
+    c.save();
+    c.rotate(time * 0.12);
+    c.strokeStyle = "#fff8bb77";
+    c.lineWidth = 1.5;
+    c.setLineDash([3, 13]);
+    c.beginPath();
+    c.arc(0, 0, r * 1.21, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
+    for (let i = 0; i < 5; i++) {
+      const a = time * 0.28 + i * Math.PI * 0.4,
+        rr = r * (1.2 + 0.06 * Math.sin(time + i));
+      star(
+        c,
+        Math.cos(a) * rr,
+        Math.sin(a) * rr,
+        3 + Math.sin(time * 2 + i),
+        i % 2 ? "#fff" : "#ffec9a",
+        time,
+      );
+    }
+    c.restore();
+  }
+  function drawScene(t) {
+    sc.clearRect(0, 0, sceneW, sceneH);
+    if (!sceneW) return;
+    const motion = reduced() ? 0 : t;
+    for (let i = 0; i < 12; i++) {
+      const x = ((i * 89 + motion * (3 + (i % 3)) * 3) % (sceneW + 40)) - 20,
+        y = (i * 151 + 30) % sceneH;
+      sc.globalAlpha = 0.15 + 0.2 * Math.sin(motion + i) ** 2;
+      star(sc, x, y, 2 + (i % 3), "#fff8c9", motion * 0.2);
+    }
+    sc.globalAlpha = 1;
+    if (screen === "home") {
+      const box = homeGeometry || { top: sceneH * 0.25, height: sceneH * 0.3 },
+        x = sceneH < 480 ? sceneW * 0.225 : sceneW / 2,
+        y = box.top + box.height * (sceneH < 480 ? 0.66 : 0.5) + 5,
+        r = Math.min(sceneW * 0.25, box.height * (sceneH < 480 ? 0.28 : 0.49));
+      sc.save();
+      sc.translate(0, Math.sin(motion * 1.4) * 4);
+      drawPortal(sc, x, y, r, motion * 0.13, motion);
+      const s = skin();
+      orb(
+        sc,
+        x + Math.sin(motion * 0.9) * r * 0.12,
+        y + Math.sin(motion * 1.7) * r * 0.15,
+        r * 0.32,
+        s.color,
+        s.dark,
+        motion,
+      );
+      sc.restore();
+      sc.fillStyle = "#284c7222";
+      sc.beginPath();
+      sc.ellipse(x, y + r * 1.28, r * 0.48, r * 0.06, 0, 0, Math.PI * 2);
+      sc.fill();
+    }
+  }
+  function drawGame(t) {
+    ctx.clearRect(0, 0, arenaW, arenaH);
+    if (!run || !arenaW) return;
+    const r = run,
+      g = geometry(),
+      motion = reduced() ? 0 : t;
+    ctx.save();
+    if (r.shake > 0 && !reduced())
+      ctx.translate(
+        Math.sin(t * 100) * r.shake * 14,
+        Math.cos(t * 80) * r.shake * 7,
+      );
+    if (r.surge && !reduced()) {
+      ctx.strokeStyle = "#efffff66";
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 8; i++) {
+        const x = ((i * 91 + t * 180) % (arenaW + 90)) - 45,
+          y = (i * 53) % arenaH;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 30, y + 8);
+        ctx.stroke();
+      }
+    }
+    const aura = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, g.r * 1.4);
+    aura.addColorStop(0, "#26548999");
+    aura.addColorStop(0.7, "#28618c66");
+    aura.addColorStop(1, "#28618c00");
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 0, arenaW, arenaH);
+    drawPortal(
+      ctx,
+      g.x,
+      g.y,
+      g.r,
+      r.angle,
+      motion,
+      data.labels || r.tutorial,
+      r.fever > 0,
+    );
+    const gateY = g.y + (r.gate ? 1 : -1) * g.r * 0.91;
+    ctx.fillStyle = "#fff4bc";
+    ctx.strokeStyle = "#79609e";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(g.x, gateY + (r.gate ? 1 : -1) * (g.r < 110 ? 20 : 32));
+    ctx.lineTo(g.x - 8, gateY + (r.gate ? 1 : -1) * (g.r < 110 ? 30 : 44));
+    ctx.lineTo(g.x + 8, gateY + (r.gate ? 1 : -1) * (g.r < 110 ? 30 : 44));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    if (r.shield) {
+      ctx.strokeStyle = "#e2fcff99";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 5]);
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, g.r * 1.14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    const o = r.orb;
+    if (o) {
+      const oy = g.y + (r.gate ? 1 : -1) * g.r * 0.91 * (0.06 + o.p * 0.94),
+        or = Math.min(18, g.r * 0.15);
+      ctx.strokeStyle = "#e7faff28";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 6]);
+      ctx.beginPath();
+      ctx.moveTo(g.x, g.y);
+      ctx.lineTo(g.x, gateY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (let j = 7; j > 0; j--) {
+        const ty = oy - (r.gate ? 1 : -1) * j * 6;
+        ctx.globalAlpha = (8 - j) * 0.035;
+        if (data.trail === "star")
+          star(ctx, g.x + Math.sin(j + t * 5) * 3, ty, or * 0.45, "#fff1a1", t);
+        else if (data.trail === "petal") {
+          ctx.fillStyle = "#ffc3df";
+          ctx.beginPath();
+          ctx.ellipse(
+            g.x + Math.sin(j + t * 3) * 5,
+            ty,
+            or * 0.3,
+            or * 0.6,
+            t,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+        } else {
+          ctx.fillStyle = skin().color;
+          ctx.beginPath();
+          ctx.arc(g.x, ty, or * (0.8 - j * 0.06), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      orb(
+        ctx,
+        g.x,
+        oy,
+        or,
+        o.prism ? "#fff6c2" : o.gold ? "#ffe489" : palette[o.color],
+        o.gold ? "#e8a93c" : o.prism ? "#cba4e9" : palette[o.color],
+        motion,
+        !o.prism && !o.gold,
+      );
+      if (o.gold || o.prism)
+        star(
+          ctx,
+          g.x,
+          oy,
+          or * 0.55,
+          o.gold ? "#c68b2a" : "#9b71be",
+          motion * 0.5,
+        );
+      if (o.echo || o.reply) {
+        ctx.strokeStyle = "#fff9cd";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(g.x, oy, or + 7 + Math.sin(t * 7) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (data.labels || r.tutorial) {
+        ctx.font = "900 11px Trebuchet MS";
+        ctx.fillStyle = "#233b62";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          ["●", "▲", "✚", "◆", "★", "♥"][o.color],
+          g.x,
+          oy + or + 15,
+        );
+      }
+    }
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.5));
+      if (data.trail === "star") star(ctx, p.x, p.y, p.size, p.color, t);
+      else {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+    if (r.flash > 0) {
+      ctx.strokeStyle = `rgba(255,246,188,${r.flash * 2})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, g.r * (1.05 + (0.26 - r.flash) * 2), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  let lastSceneDraw = -100,
+    lastArenaDraw = -100;
+  function tick(now) {
+    const dt = Math.min(0.04, Math.max(0, (now - last) / 1000 || 0));
+    last = now;
+    clock += dt;
+    if (!document.hidden) {
+      if (now - lastSceneDraw >= 33) {
+        drawScene(clock);
+        lastSceneDraw = now;
+      }
+      if (run) {
+        if (run.phase === "playing" && !modal) {
+          run.elapsed += dt;
+          const held = run.tutorial && run.tutorialStep === 0 && target() !== 5;
+          if (!held) {
+            run.orb.p += dt / run.orb.duration;
+            if (run.orb.p >= 1) catchOrb();
+          }
+          if (
+            run &&
+            run.phase === "playing" &&
+            !run.tutorial &&
+            run.mode === "rush"
+          ) {
+            run.time = Math.max(0, run.time - dt);
+            if (run.time === 0) finish(false);
+            else if (Math.ceil(run.time) !== run.lastSec) {
+              run.lastSec = Math.ceil(run.time);
+              hud();
+            }
+          }
+        }
+        if (run) {
+          const desired = (run.rotation * Math.PI) / 3;
+          run.angle +=
+            (desired - run.angle) * Math.min(1, dt * (reduced() ? 100 : 18));
+          run.flash = Math.max(0, run.flash - dt);
+          run.shake = Math.max(0, run.shake - dt);
+          run.eventTime = Math.max(0, run.eventTime - dt);
+          if (run.eventTime === 0) $("eventText").textContent = "";
+          if (run.phase === "playing")
+            for (const p of particles) {
+              p.life -= dt;
+              p.x += p.vx * dt;
+              p.y += p.vy * dt;
+              p.vy += 130 * dt;
+            }
+          particles = particles.filter((p) => p.life > 0);
+          if (run.phase === "playing" || now - lastArenaDraw >= 66) {
+            drawGame(clock);
+            lastArenaDraw = now;
+          }
+        }
+      }
+    }
+    frame = requestAnimationFrame(tick);
+  }
+  fit();
+  homeUpdate();
+  telegram();
+  last = performance.now();
+  frame = requestAnimationFrame(tick);
+  Object.defineProperty(window, "SkyboundQA", {
+    value: Object.freeze({
+      snapshot: () => ({
+        screen,
+        modal,
+        phase: run?.phase,
+        mode: run?.mode,
+        level: run?.level,
+        hits: run?.hits,
+        gate: run?.gate,
+        target: run ? target() : null,
+        color: run?.orb?.color,
+        prism: run?.orb?.prism,
+        duration: run?.orb?.duration,
+        spawned: run?.spawned,
+        lives: run?.lives,
+        score: run?.score,
+        continued: run?.continued,
+        coins: data.coins,
+        chest: data.chest,
+        stats: { ...data.stats },
+        tutorial: run?.tutorial,
+        owned: [...data.owned],
+      }),
+    }),
+  });
 })();

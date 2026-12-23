@@ -1,15 +1,59 @@
-const CACHE='bouncing-dot-hexshift-v7';
-const FILES=['./','./index.html','./game.css','./game.js','./adsgram.js','./manifest.webmanifest','./icon.svg','./hero-ring.svg','./arena-bg.webp','./hero-art.webp'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('bouncing-dot-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',event=>{const request=event.request;if(request.method!=='GET'||new URL(request.url).origin!==self.location.origin)return;
-  // A new worker precaches the complete release before it activates. Serve that
-  // version instantly, even on a slow connection; browser SW update checks pick
-  // up the next release in the background on navigation.
-  event.respondWith((async()=>{
-    const cached=await caches.match(request,{ignoreSearch:true})||(request.mode==='navigate'?await caches.match('./index.html'):null);
-    if(cached)return cached;
-    try{const response=await fetch(request);if(response.ok){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(request,copy)));}return response;}
-    catch(_){return Response.error();}
-  })());
+/* Bump this release name whenever publishing changed files. */
+const CACHE = "bouncing-dot-skybound-4.0.0";
+const FILES = [
+  "./",
+  "./index.html",
+  "./style.css",
+  "./game.js",
+  "./adsgram.js",
+  "./manifest.webmanifest",
+  "./assets/icon.svg",
+  "./assets/icons.svg",
+  "./assets/world.webp",
+  "./assets/twilight.webp",
+  "./assets/chest.webp",
+  "./assets/skybound.mp3",
+  "./assets/nunito.woff",
+  "./assets/nunito-bold.woff",
+];
+self.addEventListener("install", (event) =>
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(FILES))
+      .then(() => self.skipWaiting()),
+  ),
+);
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith("bouncing-dot-") && k !== CACHE)
+            .map((k) => caches.delete(k)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  ),
+);
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin)
+    return;
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      const cached =
+        (await cache.match(req, { ignoreSearch: true })) ||
+        (req.mode === "navigate" ? await cache.match("./index.html") : null);
+      if (cached) return cached;
+      try {
+        return await fetch(req);
+      } catch (_) {
+        return Response.error();
+      }
+    })(),
+  );
 });

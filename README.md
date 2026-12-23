@@ -1,55 +1,67 @@
-# Bouncing Dot · Hexshift 3.1.2
+# Bouncing Dot: Skybound — 4.0.0
 
-A mobile-first, static Telegram Mini App. Extract this ZIP at the root of your GitHub Pages repository, so `index.html` sits beside `.git` and not in a nested folder.
+A complete new visual game built for Telegram Mini Apps and GitHub Pages. No install step, framework, build process, server, or paid engine is required. The playable engine uses Canvas, with original generated environment/chest artwork, original vector icons and portal artwork, locally bundled Nunito fonts, procedural animation and sound effects, and an original generated instrumental loop.
 
-## Play and progression
+## Put it on GitHub Pages
 
-Rotate the six-color ring to match each incoming dot at the marked edge. Tap the arena halves, swipe, use the large buttons, or press A/D or arrow keys. The dot and segments also have numbers to help color-blind players.
+Extract the **contents** of the ZIP into your existing repository root. `index.html`, `game.js`, `style.css`, and `assets/` must sit at the root, not inside a new enclosing folder. Replace matching files. No bot or Mini App URL change is needed.
 
-| Mode | Difference |
-| --- | --- |
-| Classic | Three hearts; the pace accelerates. |
-| Blitz | One heart, faster dots, double score and more sparks. |
-| Mirror | Target alternates between top and bottom after every catch. |
-| Rush | 45-second timer; catches add time and misses remove time. |
-| Zen | Unlimited practice. End the run from Pause to save score. |
-| Daily | Repeatable UTC-day sequence with three hearts and a local best. |
-
-The first Play tap starts a two-catch interactive lesson that can be skipped or replayed. Regular play starts faster and accelerates. A speed surge temporarily raises the pace; an echo catch follows a marked dot quickly in a neighboring color. Every eighth consecutive catch activates Fever with extra points and sparks. Charged gold dots pay extra sparks; white prism dots match any color. A clean eight-catch wave pays a larger bonus. Number labels appear during the lesson and the opening catches, then briefly when rotating; Settings can keep them visible at all times. Catching dots, streaks, score milestones, and daily goals earn sparks naturally; no ad is needed to play, gain currency, or unlock gameplay.
-
-The Spark Shop offers permanent cosmetic trails, a one-use Shield (35 sparks, protects one miss next run), and a one-use Focus (40 sparks, slows the first eight dots next run). A finished non-Zen run can continue **once** for 60 sparks, or optionally via a completed rewarded ad when configured. Bought perks are consumed at the start of an eligible run. Zen does not consume inventory.
-
-## Adsgram activation
-
-Reward Block ID `67445` is configured in `adsgram.js`. The SDK starts loading only after play begins and only while online inside Telegram. A voluntary **WATCH AD · CONTINUE** option appears after a run ends, alongside the 60-spark alternative. It grants one continue only when the Reward ad finishes successfully; skipped or failed ads grant nothing. Ads never interrupt a live run. Do not use an Interstitial block ID for this rewarded flow.
-
-If you see **“Block 67445 is not active”**, sign in at `https://partner.adsgram.ai/units/67445/`. Verify that this is a **Reward** block under your **Telegram Mini-app** platform, the Telegram direct link and GitHub Pages Web app URL match the published game, and the Bot ID is correct. Open the platform and click **Start** to submit the platform and ad block for moderation. If it is already in moderation, wait for approval; if approved but stopped, set the platform/block to **Active**. Then close and reopen the game in Telegram and try a completed Reward ad. The code cannot activate a block in Adsgram's dashboard. The ad placement should remain visible to reviewers at the run-over screen.
-
-The game initializes the SDK after play starts when configured and online in Telegram. A rewarded offer appears only at game over. It starts on an explicit tap, pauses the game by design, and resumes only after the Reward `show()` promise resolves. Errors, skips, missing fill, duplicate taps, and leaving that result grant no continuation. The ad and the 60-spark continue are alternatives, both capped at one continuation for that run. Ads never interrupt a live run. Test with the provider's test/debug environment before production and disable debug for release.
-
-Scores, sparks, inventory, and ad-granted continues are stored locally in the device's browser storage. They can be reset or modified by the player; they are suitable only for a personal, nontransferable game. Do not attach real prizes, a competitive payout leaderboard, or valuable currency until you add a trusted server with verified Telegram identity and server-side reward validation. Adsgram's optional Reward URL and server confirmation deserve a separate backend implementation when you reach that stage.
-
-## Publish to GitHub Pages
-
-Copy the contents of this ZIP to your existing repository folder, replacing matching files. Example PowerShell commands:
+From PowerShell in your repository folder:
 
 ```powershell
-cd C:\TMA\Bdot
-Expand-Archive -Path "$HOME\Downloads\Bouncing_Dot_Hexshift_3.1.2_Startup_Adsgram_Fix.zip" -DestinationPath . -Force
-git status --short
 git add -A
-git commit -m "Speed up launch and defer Adsgram loading"
+git commit -m "Rebuild Bouncing Dot as Skybound"
 git push origin main
 ```
 
-The URL remains `https://thobilobar.github.io/TMA_Bdot/` if GitHub Pages is already configured at the repository root. The service worker cache version changes with this release. Existing users may see the previous version once while the new worker downloads; close and reopen the Telegram Mini App after Pages finishes deploying. Subsequent opens serve the cached game files immediately. A first install still needs to download the files once. For local development, run `py -m http.server 8000` in the repository and visit `http://localhost:8000/`.
+Wait for the Pages deployment to succeed. Open the Mini App, then close and reopen it once more so the new offline worker takes control. An existing user can briefly see the previous release while the new files install. Future code changes must also change the release name in `sw.js`.
 
-## Checks
+Your established URL remains https://thobilobar.github.io/TMA_Bdot/ if Pages publishes from the repository root.
+
+## The game
+
+Turn left or right to place the matching gem at the marked gate. Tap either half of the arena, swipe, or use the buttons. Keyboard: A/D or arrows to turn, Space to pause, Escape to pause or close a panel. A first-run two-catch playable walkthrough teaches the rule. It can be skipped or replayed from Settings.
+
+- **Adventure:** short islands with one to three stars. Miss-free flights earn three stars. The first completion grants a bonus; replaying does not duplicate the completion bonus. Golden islands increase golden dots, switch islands move the target gate, and storm trials have two hearts and faster dots. Environments change every eight islands. Earlier unlocked worlds remain accessible from the map.
+- **Endless:** three hearts, a gradually accelerating chase for a personal best.
+- **Blitz:** one heart, shorter arrival times, doubled points.
+- **Switch:** the target alternates between top and bottom after every catch.
+- **Time Attack:** 45 seconds. Catches add a little time; misses remove three seconds.
+- **Zen Garden:** no lives to lose. End the run from Pause to bank the result.
+- **Daily Flight:** a fixed daily color sequence shared by players on the same day, with a separate local daily best. No global leaderboard is claimed.
+
+Wind rushes accelerate a group of dots with visible streaks. Echo dots announce a quick follow-up in a neighboring color. Golden dots pay seven base coins; prism dots match any color. Eight catches in a row activate Star Power: several forgiving catches that match any color and pay extra coins. Color symbols can remain visible through Settings. Motion reduction, sound and optional music settings persist. Music is off initially and loads only after you enable it.
+
+## Reward economy
+
+Ordinary catches earn coins; streaks and special dots increase the payout. Coins buy six orb personalities, two animated trails, a 35-coin Cloud Shield, or a 60-coin continue. Pip and the standard trail are free. Cosmetics appear in the menu and on the incoming dot/trail. A shield protects one miss on the next eligible run; the tutorial and Zen do not consume it.
+
+Every 40 catches fills a Sky Chest containing 50 coins and one shield. Extra catches carry over. Three daily quests award 25–40 coins each. A seven-day gift cycle awards 15, 20, 25, 30, 40, 50, then 100 coins. Daily content resets at midnight UTC (01:00 WAT). No energy gate or mandatory advertisement blocks play.
+
+Results settle through an incremental reward ledger. Continuing a run cannot duplicate catches, coins, chest progress, or the run count. A finished run can continue only once, using either coins or a completed optional rewarded ad. Time Attack continues with at least 15 seconds; other modes continue with one heart.
+
+## Adsgram
+
+**Reward block 67445** remains configured in `adsgram.js`. Its SDK loads after play begins, only online inside Telegram. It is never part of the home screen startup download. The ad button appears at game over and explicitly names its reward: +1 life and the current run retained. Completion is checked; skips, errors, failed connections and repeated taps cannot grant the reward. An SDK download timeout returns control to the result screen.
+
+The block must be a **Reward** block on a Telegram Mini-app platform and must be active in the publisher dashboard: https://partner.adsgram.ai/units/67445/ . If it says moderation, submit with **Start** and wait for approval. Verify the GitHub Pages URL, Telegram direct link and Bot ID. Code cannot activate a dashboard block. Keep the result placement available for moderation. Ad network activation and real ad completion must be checked in Telegram after deployment.
+
+Everything earned here is a local, nontransferable game perk. Progress is stored on the device and is not a server-verified economy. Do not connect real prizes or financial rewards to it.
+
+## Offline and startup
+
+The game renders without waiting for Telegram or Adsgram. Images, fonts and game code are local. On the first online visit the service worker prepares an atomic cache of the release. Later launches use this cache immediately; external Telegram and ad SDKs are excluded. A first visit still needs a network download. Online requests for an ad do not block normal play.
+
+Old Hexshift coins, catch count and basic preferences are imported on the first Skybound launch on the **same origin**. The old save remains intact. New characters and the island campaign start fresh because their unlock rules differ. Clearing Telegram/browser data clears local progress; there is no cloud synchronization. An unfinished flight is not restored after closing the app.
+
+## Verification
 
 ```powershell
-node tests/game-smoke.cjs
-node tests/offline-smoke.cjs
-node tests/ads-smoke.cjs
+node tests/game.cjs
+node tests/ads.cjs
+node tests/offline.cjs
 ```
 
-These check core scoring, timed/daily play, the gate change, shop purchase, shield, continue, the live first-run lesson, surge and echo, and cache inventory. They do not replace a real visual and touch playtest inside Telegram on small Android and iPhone screens. The game background and hero art are original generated assets; controls and game effects are CSS/Canvas so they stay sharp and moving.
+These exercise the tutorial, seven modes, campaign modifiers, daily sequence, purchases, daily/chest claim guards, exact continued-run accounting, ad completion/skip/rejection behavior, and GitHub Pages subpath caching. Browser review covered mobile layouts at 320×568, 390×760, 430×860 and a short landscape layout. Live Adsgram fill/activation and device-specific Telegram safe areas still require testing on a real device.
+
+The separate standalone HTML demo is for quick inspection; publish this multi-file package to Pages. The source is formatted for editing. Nunito is included under its bundled OFL license in `assets/FONT-LICENSE.txt`.

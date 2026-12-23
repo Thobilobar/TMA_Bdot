@@ -1,70 +1,181 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-  <meta name="theme-color" content="#0a1022">
-  <meta name="description" content="Bouncing Dot: a colorful one-touch hexagon arcade game. Match the incoming dots, build combos, and chase your best score.">
-  <title>Bouncing Dot · Hexshift</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="game.css">
-  <script src="adsgram.js" defer></script>
-  <script src="game.js" defer></script>
-</head>
-<body>
-  <div id="app" class="app">
-    <header class="topbar">
-      <div class="brand"><span class="brand-mark">⬡</span><span>Bouncing <b>Dot</b><small>HEXSHIFT</small></span></div>
-      <div class="top-actions"><button class="coin" id="shopBtn" aria-label="Open spark shop"><span aria-hidden="true">✦</span> <strong id="coins">0</strong> <span>＋</span></button><button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙</button></div>
-    </header>
-    <main id="home" class="screen home">
-      <div class="hero">
-        <div class="hero-art" aria-hidden="true"><span class="hero-hex"></span><span class="hero-orb"></span></div>
-        <div class="hero-content"><p class="eyebrow">LEVEL <span id="playerLevel">1</span> · <span id="heroStreak">0</span> CATCHES</p>
-        <h1>BOUNCING<br><em>DOT</em></h1>
-        <button class="primary play-main" data-mode="classic"><span id="playLabel">PLAY</span><span aria-hidden="true">▶</span></button></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#143c68" />
+    <meta
+      name="description"
+      content="A tiny dot. A sky full of adventure. Spin, match and discover Skybound."
+    />
+    <title>Bouncing Dot · Skybound</title>
+    <link rel="icon" href="assets/icon.svg" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="adsgram.js" defer></script>
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <div class="sky-shade"></div>
+      <header class="topbar">
+        <button class="avatar" data-action="collection" aria-label="Your orbs">
+          <span id="avatarIcon">●</span><i id="levelTag">1</i>
+        </button>
+        <div class="wallet">
+          <svg><use href="assets/icons.svg#coin" /></svg><b id="coins">0</b
+          ><button data-action="shop" aria-label="Open shop">+</button>
+        </div>
+        <button class="round gear" data-action="settings" aria-label="Settings">
+          <svg><use href="assets/icons.svg#gear" /></svg>
+        </button>
+      </header>
+      <main id="home" class="screen">
+        <div class="wordmark">
+          <span>BOUNCING</span
+          ><strong>DOT<span class="logo-dot">✦</span></strong
+          ><small>SKYBOUND</small>
+        </div>
+        <div class="home-stage">
+          <div class="stage-tag">
+            <svg><use href="assets/icons.svg#crown" /></svg
+            ><span id="bestLabel">YOUR NEXT GREAT RUN</span>
+          </div>
+          <div class="stage-caption" id="stageCaption">
+            A little dot. A big adventure.
+          </div>
+        </div>
+        <div class="home-bottom">
+          <button id="chestBtn" class="chest-strip" data-action="chest">
+            <span class="chest-icon"
+              ><img
+                src="assets/chest.webp"
+                alt=""
+                width="54"
+                height="54" /></span
+            ><span class="chest-copy"
+              ><b id="chestTitle">SKY CHEST</b
+              ><span class="meter"><i id="chestFill"></i></span></span
+            ><span id="chestCount">0/40</span>
+          </button>
+          <div class="mode-picker">
+            <button
+              data-action="mode-prev"
+              class="mode-arrow"
+              aria-label="Previous mode"
+            >
+              ‹
+            </button>
+            <div>
+              <b id="selectedMode">ADVENTURE</b
+              ><small id="modeDesc">Short levels. Big discoveries.</small>
+            </div>
+            <button
+              data-action="mode-next"
+              class="mode-arrow"
+              aria-label="Next mode"
+            >
+              ›
+            </button>
+          </div>
+          <button class="play-button" data-action="play">
+            <svg><use href="assets/icons.svg#play" /></svg
+            ><span id="playText">PLAY LEVEL 1</span>
+          </button>
+          <div class="mode-dots" id="modeDots"></div>
+        </div>
+        <nav class="bottom-nav">
+          <button data-action="journey">
+            <svg><use href="assets/icons.svg#map" /></svg
+            ><span>Journey</span></button
+          ><button data-action="quests">
+            <svg><use href="assets/icons.svg#target" /></svg><span>Quests</span
+            ><i id="questDot"></i></button
+          ><button class="nav-home active" data-action="home">
+            <svg><use href="assets/icons.svg#home" /></svg
+            ><span>Home</span></button
+          ><button data-action="collection">
+            <svg><use href="assets/icons.svg#orb" /></svg
+            ><span>Orbs</span></button
+          ><button data-action="shop">
+            <svg><use href="assets/icons.svg#shop" /></svg><span>Shop</span>
+          </button>
+        </nav>
+      </main>
+      <main id="play" class="screen hidden">
+        <div class="play-hud">
+          <button class="round" data-action="pause" aria-label="Pause">
+            <svg><use href="assets/icons.svg#pause" /></svg>
+          </button>
+          <div class="score-block">
+            <small id="runLabel">LEVEL 1</small><strong id="score">0</strong>
+          </div>
+          <div class="hearts" id="hearts">♥♥♥</div>
+        </div>
+        <div class="run-progress">
+          <i id="runFill"></i><span id="runGoal">0 / 8</span>
+        </div>
+        <div id="arena" class="arena">
+          <canvas
+            id="gameCanvas"
+            aria-label="Match the incoming orb with the portal color"
+            role="img"
+          ></canvas>
+          <div id="eventText" class="event-text"></div>
+          <div id="coach" class="coach hidden">
+            <span id="coachCount">1 / 2</span
+            ><b id="coachTitle">TURN THE PORTAL</b>
+            <p id="coachBody">Tap right to match the pink dot.</p>
+            <button data-action="skip-tutorial">Skip lesson</button>
+          </div>
+          <div id="comboBadge" class="combo-badge hidden">×2 COMBO</div>
+        </div>
+        <div class="controls">
+          <button data-action="left" aria-label="Turn left">
+            <svg><use href="assets/icons.svg#left" /></svg
+            ><span>LEFT</span></button
+          ><span class="controls-hint" id="controlHint"
+            >MATCH<br />THE COLOR</span
+          ><button data-action="right" aria-label="Turn right">
+            <svg><use href="assets/icons.svg#right" /></svg><span>RIGHT</span>
+          </button>
+        </div>
+      </main>
+      <div id="modal" class="overlay hidden">
+        <section
+          class="panel"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modalTitle"
+        >
+          <button class="close" data-action="close" aria-label="Close">
+            ×
+          </button>
+          <div id="modalBody"></div>
+        </section>
       </div>
-      <div class="section-heading"><h2>CHOOSE A RUN</h2><span>BEST <strong data-best="classic">0</strong></span></div>
-      <div class="mode-grid">
-        <button class="mode-card" data-mode="classic"><span class="mode-icon violet">⬡</span><span><b>Classic</b><small>3 hearts</small></span></button>
-        <button class="mode-card" data-mode="blitz"><span class="mode-icon pink">ϟ</span><span><b>Blitz</b><small>1 heart · fast</small></span></button>
-        <button class="mode-card" data-mode="mirror"><span class="mode-icon cyan">⇅</span><span><b>Mirror</b><small>2 gates</small></span></button>
-        <button class="mode-card" data-mode="rush"><span class="mode-icon pink">◷</span><span><b>Rush</b><small>45 seconds</small></span></button>
-        <button class="mode-card" data-mode="zen"><span class="mode-icon cyan">∞</span><span><b>Zen</b><small>Practice</small></span></button>
-        <button class="mode-card daily" data-mode="daily"><span class="mode-icon gold">✦</span><span><b>Daily</b><small>Same seed</small></span></button>
-      </div>
-      <button id="missionStrip" class="mission-strip" aria-label="Open today's goals"><span class="mission-glyph">✦</span><span class="mission-copy"><b>TODAY'S TARGET</b><small><span id="missionValue">0 / 12</span> catches</small></span><span class="mission-meter"><i id="missionFill"></i></span><span class="mission-chevron">›</span></button>
-      <div class="home-tools"><button id="helpBtn">? <span>HOW TO</span></button><button id="progressBtn">✦ <span>GOALS</span></button><button id="collectionBtn">◈ <span>SHOP</span></button></div>
-      <div id="quests" class="quests hidden"></div><button id="achievementsBtn" class="hidden">Milestones</button>
-    </main>
-    <main id="play" class="screen play hidden" aria-label="Game">
-      <div class="game-hud">
-        <button id="pauseBtn" class="icon-btn" aria-label="Pause game">Ⅱ</button>
-        <div class="hud-score"><small id="modeLabel">CLASSIC</small><strong id="score">0</strong></div>
-        <div class="hud-right"><span id="eventBadge" class="fever hidden">SURGE</span><span id="fever" class="fever hidden">FEVER</span><span id="combo" class="combo">×1</span><span id="lives" class="lives" aria-label="Lives">♥ ♥ ♥</span><span id="timer" class="timer hidden">45s</span></div>
-      </div>
-      <div id="arenaWrap" class="arena-wrap"><canvas id="arena" aria-label="Colored hexagon and incoming dot" role="img"></canvas><div id="callout" class="callout" aria-live="polite">MATCH THE TOP EDGE</div><div id="coach" class="coach hidden" aria-live="polite"><span id="coachStep">01 / 02</span><strong id="coachText">TAP RIGHT TO MATCH</strong><button id="coachSkip">SKIP</button></div></div>
-      <div class="control-guide"><span id="gateHint">MATCH THE TOP EDGE</span><strong id="shieldHint">↑ TARGET</strong></div>
-      <div class="control-row"><button id="leftBtn" class="control" aria-label="Rotate left"><span>↶</span><small>LEFT · A / ←</small></button><button id="rightBtn" class="control" aria-label="Rotate right"><span>↷</span><small>RIGHT · D / →</small></button></div>
-      <p class="tap-hint">TAP ARENA TO TURN · SWIPE TO SPIN</p>
-    </main>
-    <footer class="footer" aria-hidden="true"></footer>
-  </div>
-  <div id="modal" class="modal-backdrop hidden" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button id="modalClose" class="modal-close" aria-label="Close">×</button><div id="modalBody"></div></div></div>
-  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script>
-    // Let the local game paint before asking for the Telegram network script.
-    requestAnimationFrame(() => {
-      const script=document.createElement('script');
-      script.src='https://telegram.org/js/telegram-web-app.js?65';
-      script.async=true;
-      script.onload=()=>window.dispatchEvent(new Event('telegramready'));
-      document.head.appendChild(script);
-    });
-    if('serviceWorker' in navigator && location.protocol==='https:')
-      document.addEventListener('DOMContentLoaded',()=>setTimeout(() =>
-        navigator.serviceWorker.register('./sw.js').catch(()=>{}),250));
-  </script>
-</body>
+      <div id="toast" role="status" class="toast hidden"></div>
+      <div id="rewardFx" class="reward-fx" aria-hidden="true"></div>
+    </div>
+    <script>
+      requestAnimationFrame(() => {
+        const s = document.createElement("script");
+        s.src = "https://telegram.org/js/telegram-web-app.js?65";
+        s.async = true;
+        s.onload = () => window.dispatchEvent(new Event("telegramready"));
+        document.head.appendChild(s);
+      });
+      if ("serviceWorker" in navigator && location.protocol === "https:")
+        document.addEventListener("DOMContentLoaded", () =>
+          setTimeout(
+            () => navigator.serviceWorker.register("./sw.js").catch(() => {}),
+            500,
+          ),
+        );
+    </script>
+  </body>
 </html>
