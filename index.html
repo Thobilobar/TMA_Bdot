@@ -1,137 +1,58 @@
-﻿<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-	<script src="https://telegram.org/js/telegram-web-app.js?65"></script>
-	<script src="telegram-bridge.js"></script>
-	<meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
-	<title>Bouncing Dot</title>
-	
-	<!-- Standardised web app manifest -->
-	
-	<!-- Allow fullscreen mode on iOS devices. (These are Apple specific meta tags.) -->
-	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, minimal-ui" />
-	<meta name="apple-mobile-web-app-capable" content="yes" />
-	<meta name="apple-mobile-web-app-status-bar-style" content="black" />
-	<link rel="apple-touch-icon" sizes="256x256" href="icon-256.png" />
-	<meta name="HandheldFriendly" content="true" />
-	
-	<!-- Chrome for Android web app tags -->
-	<meta name="mobile-web-app-capable" content="yes" />
-	<link rel="shortcut icon" sizes="256x256" href="icon-256.png" />
-
-    <!-- All margins and padding must be zero for the canvas to fill the screen. -->
-	<style type="text/css">
-		* {
-			padding: 0;
-			margin: 0;
-		}
-		html, body {
-			background: #000;
-			color: #fff;
-			overflow: hidden;
-			width: 100%;
-			height: 100%;
-			touch-action: none;
-			-ms-touch-action: none;
-		}
-		body {
-			box-sizing: border-box;
-			padding: var(--game-inset-top, 0px) var(--game-inset-right, 0px)
-			         var(--game-inset-bottom, 0px) var(--game-inset-left, 0px);
-		}
-		#c2canvasdiv { width: 100%; height: 100%; overflow: hidden; }
-		canvas {
-			touch-action-delay: none;
-			touch-action: none;
-			-ms-touch-action: none;
-		}
-    </style>
-	
-	<link href="main.css" rel="stylesheet" type="text/css" />
-	<link href="page_achievements.css" rel="stylesheet" type="text/css" />
-	<link href="page_leaderboards.css" rel="stylesheet" type="text/css" />
-	<link href="style.css" rel="stylesheet" type="text/css" />
-
-</head> 
- 
-<body> 
-	<div id="fb-root"></div>
-	
-	<script>
-	// Issue a warning if trying to preview an exported project on disk.
-	(function(){
-		// Check for running exported on file protocol
-		if (window.location.protocol.substr(0, 4) === "file")
-		{
-			alert("Exported games won't work until you upload them. (When running on the file:/// protocol, browsers block many features from working for security reasons.)");
-		}
-	})();
-	</script>
-	
-	<!-- The canvas must be inside a div called c2canvasdiv -->
-	<div id="c2canvasdiv">
-	
-		<!-- The canvas the project will render to.  If you change its ID, don't forget to change the
-		ID the runtime looks for in the jQuery events above (ready() and cr_sizeCanvas()). -->
-		<canvas id="c2canvas" width="720" height="1280">
-			<!-- This text is displayed if the visitor's browser does not support HTML5.
-			You can change it, but it is a good idea to link to a description of a browser
-			and provide some links to download some popular HTML5-compatible browsers. -->
-			<h1>Your browser does not appear to support HTML5.  Try upgrading your browser to the latest version.  <a href="http://www.whatbrowser.org">What is a browser?</a>
-			<br/><br/><a href="http://www.microsoft.com/windows/internet-explorer/default.aspx">Microsoft Internet Explorer</a><br/>
-			<a href="http://www.mozilla.com/firefox/">Mozilla Firefox</a><br/>
-			<a href="http://www.google.com/chrome/">Google Chrome</a><br/>
-			<a href="http://www.apple.com/safari/download/">Apple Safari</a><br/>
-			<a href="http://www.google.com/chromeframe">Google Chrome Frame for Internet Explorer</a><br/></h1>
-		</canvas>
-		
-	</div>
-	
-	<!-- Pages load faster with scripts at the bottom -->
-	
-	<!-- Construct 2 exported games require jQuery. -->
-	<script src="jquery-2.0.0.min.js"></script>
-
-	<script src="jquery.equalheights.js"></script>
-	<script src="jquery-1.8.3.min.js"></script>
-
-	
-    <!-- The runtime script.  You can rename it, but don't forget to rename the reference here as well.
-    This file will have been minified and obfuscated if you enabled "Minify script" during export. -->
-	<script src="c2runtime.js"></script>
-
-    <script>
-		// Size the canvas to fill the browser viewport.
-		function resizeGame() {
-			var container = document.getElementById("c2canvasdiv");
-			if (container && typeof cr_sizeCanvas === "function")
-				cr_sizeCanvas(container.clientWidth, container.clientHeight);
-		}
-		jQuery(window).resize(resizeGame);
-		window.addEventListener("gameviewportchange", resizeGame);
-		
-		// Start the Construct 2 project running on window load.
-		jQuery(document).ready(function ()
-		{			
-			// Create new runtime using the c2canvas
-			cr_createRuntime("c2canvas");
-			resizeGame();
-		});
-		
-		// Pause and resume on page becoming visible/invisible
-		function onVisibilityChanged() {
-			if (document.hidden || document.mozHidden || document.webkitHidden || document.msHidden)
-				cr_setSuspended(true);
-			else
-				cr_setSuspended(false);
-		};
-		
-		document.addEventListener("visibilitychange", onVisibilityChanged, false);
-		document.addEventListener("mozvisibilitychange", onVisibilityChanged, false);
-		document.addEventListener("webkitvisibilitychange", onVisibilityChanged, false);
-		document.addEventListener("msvisibilitychange", onVisibilityChanged, false);
-		
-    </script>
-</body> 
-</html> 
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#0a1022">
+  <meta name="description" content="Bouncing Dot: a colorful one-touch hexagon arcade game. Match the incoming dots, build combos, and chase your best score.">
+  <title>Bouncing Dot · Hexshift</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="game.css">
+  <script src="https://telegram.org/js/telegram-web-app.js?65" async onload="window.dispatchEvent(new Event('telegramready'))"></script>
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">⬡</span><span>Bouncing <b>Dot</b><small>HEXSHIFT</small></span></div>
+      <div class="top-actions"><span class="coin" title="Earned by playing"><span aria-hidden="true">✦</span> <strong id="coins">0</strong></span><button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙</button></div>
+    </header>
+    <main id="home" class="screen home">
+      <div class="hero">
+        <div class="hero-art" aria-hidden="true"><span class="hero-hex">⬡</span><span class="hero-orb"></span></div>
+        <p class="eyebrow">A LITTLE DOT. A BIG RUSH.</p>
+        <h1>Catch the<br><em>color.</em></h1>
+        <p class="hero-copy">Spin the hexagon. Match each incoming dot. Keep your streak alive.</p>
+        <button class="primary play-main" data-mode="classic">Play classic <span aria-hidden="true">→</span></button>
+        <button class="hero-hint help-link" id="helpBtn">How to play ↗</button>
+      </div>
+      <div class="section-heading"><h2>Pick your pace</h2><span>4 ways to play</span></div>
+      <div class="mode-grid">
+        <button class="mode-card" data-mode="classic"><span class="mode-icon violet">⬡</span><b>Classic</b><small>3 lives · chase a high score</small><span class="mode-best">Best <strong data-best="classic">0</strong></span></button>
+        <button class="mode-card" data-mode="rush"><span class="mode-icon pink">⚡</span><b>Rush</b><small>45 seconds · beat the clock</small><span class="mode-best">Best <strong data-best="rush">0</strong></span></button>
+        <button class="mode-card" data-mode="zen"><span class="mode-icon cyan">✳</span><b>Zen</b><small>Practice without losing</small><span class="mode-best">Best <strong data-best="zen">0</strong></span></button>
+        <button class="mode-card daily" data-mode="daily"><span class="mode-icon gold">✦</span><b>Daily run</b><small>Same sequence for everyone</small><span class="mode-best">Best <strong data-best="daily">0</strong></span></button>
+      </div>
+      <div class="section-heading"><h2>Today's sparks</h2><button class="text-btn" id="achievementsBtn">Milestones →</button></div>
+      <div id="quests" class="quests"></div>
+      <button class="collection-link" id="collectionBtn"><span>◈ &nbsp;Glow collection</span><span>Choose your trail →</span></button>
+    </main>
+    <main id="play" class="screen play hidden" aria-label="Game">
+      <div class="game-hud">
+        <button id="pauseBtn" class="icon-btn" aria-label="Pause game">Ⅱ</button>
+        <div class="hud-score"><small id="modeLabel">CLASSIC</small><strong id="score">0</strong></div>
+        <div class="hud-right"><span id="combo" class="combo">×1</span><span id="lives" class="lives" aria-label="Lives">♥ ♥ ♥</span><span id="timer" class="timer hidden">45s</span></div>
+      </div>
+      <div class="arena-wrap"><canvas id="arena" aria-label="Colored hexagon and incoming dot" role="img"></canvas><div id="callout" class="callout" aria-live="polite">MATCH THE TOP EDGE</div></div>
+      <div class="control-guide"><span>Rotate to match the dot</span><strong>↑ TARGET</strong></div>
+      <div class="control-row"><button id="leftBtn" class="control" aria-label="Rotate left"><span>↶</span><small>LEFT · A / ←</small></button><button id="rightBtn" class="control" aria-label="Rotate right"><span>↷</span><small>RIGHT · D / →</small></button></div>
+      <p class="tap-hint">Tap either half of the arena or swipe · Space pauses</p>
+    </main>
+    <footer class="footer">Made for quick little victories <span>•</span> Plays offline after first load</footer>
+  </div>
+  <div id="modal" class="modal-backdrop hidden" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button id="modalClose" class="modal-close" aria-label="Close">×</button><div id="modalBody"></div></div></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script>if('serviceWorker' in navigator && location.protocol==='https:') window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
+</body>
+</html>
