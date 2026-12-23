@@ -1,11 +1,10 @@
-/* AdsGram bridge. Keep IDs empty until publisher approval; no SDK request while disabled.
-   Rewarded ads are voluntary and can only grant cosmetic sparks after a completed view.
-   Client-side rewards are intentionally noncompetitive; a prize economy needs server verification. */
+/* Rewarded AdsGram bridge. Empty ID means zero SDK requests and no ad UI.
+   Rewards are local, nontransferable game perks. Valuable rewards need a verified backend. */
 (() => {
   'use strict';
-  const config = Object.freeze({ rewardedBlockId: '' }); // Paste your approved Reward block ID here.
-  let controller, loading;
-  const available = () => !!config.rewardedBlockId && !!navigator.onLine && !!window.Telegram?.WebApp;
+  const rewardedBlockId = ''; // Replace with your approved Reward block ID from AdsGram.
+  let controller, loading, showing = false;
+  const available = () => !!rewardedBlockId && navigator.onLine !== false && !!window.Telegram?.WebApp;
   async function ready() {
     if (!available()) return null;
     if (controller) return controller;
@@ -13,7 +12,7 @@
       const script = document.createElement('script');
       script.src = 'https://sad.adsgram.ai/js/sad.min.js';
       script.async = true;
-      script.onload = () => { try { controller = window.Adsgram.init({blockId:config.rewardedBlockId}); resolve(controller); } catch (error) { reject(error); } };
+      script.onload = () => { try { controller = window.Adsgram.init({blockId:rewardedBlockId}); resolve(controller); } catch (error) { reject(error); } };
       script.onerror = () => reject(new Error('Ad service unavailable'));
       document.head.appendChild(script);
     }).catch(error => { loading = null; throw error; });
@@ -21,6 +20,12 @@
   }
   window.BouncingDotAds = Object.freeze({
     available,
-    async showRewarded() { const ad = await ready(); if (!ad) return false; await ad.show(); return true; }
+    async showRewarded() {
+      if (!available() || showing) return false;
+      showing = true;
+      try { const ad = await ready(); if (!ad) return false; await ad.show(); return true; }
+      finally { showing = false; }
+    }
   });
+  if (rewardedBlockId) window.addEventListener('load',() => { ready().catch(() => {}); });
 })();

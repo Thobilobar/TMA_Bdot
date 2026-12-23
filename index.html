@@ -17,34 +17,35 @@
   <div id="app" class="app">
     <header class="topbar">
       <div class="brand"><span class="brand-mark">⬡</span><span>Bouncing <b>Dot</b><small>HEXSHIFT</small></span></div>
-      <div class="top-actions"><span class="coin" title="Earned by playing"><span aria-hidden="true">✦</span> <strong id="coins">0</strong></span><button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙</button></div>
+      <div class="top-actions"><button class="coin" id="shopBtn" aria-label="Open spark shop"><span aria-hidden="true">✦</span> <strong id="coins">0</strong> <span>＋</span></button><button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙</button></div>
     </header>
     <main id="home" class="screen home">
       <div class="hero">
         <div class="hero-art" aria-hidden="true"><span class="hero-hex"></span><span class="hero-orb"></span></div>
-        <div class="hero-content"><p class="eyebrow">ONE DOT · SIX COLORS</p>
-        <h1>Find your<br><em>rhythm.</em></h1>
-        <p class="hero-copy">Turn the ring. Catch the match.</p>
-        <button class="primary play-main" data-mode="classic">PLAY CLASSIC <span aria-hidden="true">↗</span></button></div>
+        <div class="hero-content"><p class="eyebrow">LEVEL <span id="playerLevel">1</span> · <span id="heroStreak">0</span> CATCHES</p>
+        <h1>BOUNCING<br><em>DOT</em></h1>
+        <button class="primary play-main" data-mode="classic">PLAY <span aria-hidden="true">▶</span></button></div>
       </div>
       <div class="section-heading"><h2>CHOOSE A RUN</h2><span>BEST <strong data-best="classic">0</strong></span></div>
       <div class="mode-grid">
-        <button class="mode-card" data-mode="classic"><span class="mode-icon violet">⬡</span><span><b>Classic</b><small>Three lives</small></span></button>
-        <button class="mode-card" data-mode="rush"><span class="mode-icon pink">ϟ</span><span><b>Rush</b><small>45 seconds</small></span></button>
-        <button class="mode-card" data-mode="zen"><span class="mode-icon cyan">∞</span><span><b>Zen</b><small>No pressure</small></span></button>
-        <button class="mode-card daily" data-mode="daily"><span class="mode-icon gold">✦</span><span><b>Daily</b><small>One shared seed</small></span></button>
+        <button class="mode-card" data-mode="classic"><span class="mode-icon violet">⬡</span><span><b>Classic</b><small>3 hearts</small></span></button>
+        <button class="mode-card" data-mode="blitz"><span class="mode-icon pink">ϟ</span><span><b>Blitz</b><small>1 heart · fast</small></span></button>
+        <button class="mode-card" data-mode="mirror"><span class="mode-icon cyan">⇅</span><span><b>Mirror</b><small>2 gates</small></span></button>
+        <button class="mode-card" data-mode="rush"><span class="mode-icon pink">◷</span><span><b>Rush</b><small>45 seconds</small></span></button>
+        <button class="mode-card" data-mode="zen"><span class="mode-icon cyan">∞</span><span><b>Zen</b><small>Practice</small></span></button>
+        <button class="mode-card daily" data-mode="daily"><span class="mode-icon gold">✦</span><span><b>Daily</b><small>Same seed</small></span></button>
       </div>
-      <div class="home-tools"><button id="helpBtn">? <span>HOW TO PLAY</span></button><button id="progressBtn">✦ <span>PROGRESS</span></button><button id="collectionBtn">◈ <span>TRAILS</span></button></div>
+      <div class="home-tools"><button id="helpBtn">? <span>HOW TO</span></button><button id="progressBtn">✦ <span>GOALS</span></button><button id="collectionBtn">◈ <span>SHOP</span></button></div>
       <div id="quests" class="quests hidden"></div><button id="achievementsBtn" class="hidden">Milestones</button>
     </main>
     <main id="play" class="screen play hidden" aria-label="Game">
       <div class="game-hud">
         <button id="pauseBtn" class="icon-btn" aria-label="Pause game">Ⅱ</button>
         <div class="hud-score"><small id="modeLabel">CLASSIC</small><strong id="score">0</strong></div>
-        <div class="hud-right"><span id="combo" class="combo">×1</span><span id="lives" class="lives" aria-label="Lives">♥ ♥ ♥</span><span id="timer" class="timer hidden">45s</span></div>
+        <div class="hud-right"><span id="fever" class="fever hidden">FEVER</span><span id="combo" class="combo">×1</span><span id="lives" class="lives" aria-label="Lives">♥ ♥ ♥</span><span id="timer" class="timer hidden">45s</span></div>
       </div>
       <div class="arena-wrap"><canvas id="arena" aria-label="Colored hexagon and incoming dot" role="img"></canvas><div id="callout" class="callout" aria-live="polite">MATCH THE TOP EDGE</div></div>
-      <div class="control-guide"><span>MATCH THE TOP EDGE</span><strong>↑ TARGET</strong></div>
+      <div class="control-guide"><span id="gateHint">MATCH THE TOP EDGE</span><strong id="shieldHint">↑ TARGET</strong></div>
       <div class="control-row"><button id="leftBtn" class="control" aria-label="Rotate left"><span>↶</span><small>LEFT · A / ←</small></button><button id="rightBtn" class="control" aria-label="Rotate right"><span>↷</span><small>RIGHT · D / →</small></button></div>
       <p class="tap-hint">TAP ARENA TO TURN · SWIPE TO SPIN</p>
     </main>

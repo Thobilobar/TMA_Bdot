@@ -1,76 +1,53 @@
-# Bouncing Dot: Hexshift
+# Bouncing Dot · Hexshift 3.0
 
-A new, static arcade game inspired by the color hexagon in the supplied Bouncing Dot export. This is a **gameplay rewrite**, not a patch to the 2018 Construct 2 runtime. It changes the rules and look deliberately. The original version remains recoverable in Git history or the earlier ZIP.
+A mobile-first, static Telegram Mini App. Extract this ZIP at the root of your GitHub Pages repository, so `index.html` sits beside `.git` and not in a nested folder.
 
-## Play
+## Play and progression
 
-Incoming colored dots travel toward the top edge. Rotate the hexagon until its top edge matches the dot. Tap either half of the arena, use the two large control buttons, swipe, or press Left/Right (A/D). A white prism dot matches any edge.
+Rotate the six-color ring to match each incoming dot at the marked edge. Tap the arena halves, swipe, use the large buttons, or press A/D or arrow keys. The dot and segments also have numbers to help color-blind players.
 
-- **Classic:** Three misses end the run. The pace rises gradually.
-- **Rush:** 45 seconds; hits add a little time, misses subtract three seconds.
-- **Zen:** Practice without losing. Pause and end the run to save a personal best.
-- **Daily:** A shared UTC-day sequence, replayable to improve your score. Scores are stored locally; there is no global ranking.
+| Mode | Difference |
+| --- | --- |
+| Classic | Three hearts; the pace accelerates. |
+| Blitz | One heart, faster dots, double score and more sparks. |
+| Mirror | Target alternates between top and bottom after every catch. |
+| Rush | 45-second timer; catches add time and misses remove time. |
+| Zen | Unlimited practice. End the run from Pause to save score. |
+| Daily | Repeatable UTC-day sequence with three hearts and a local best. |
 
-Every hit earns a spark. Streaks raise the score multiplier. Daily quests add extra sparks, which unlock cosmetic trail glows. No currency purchases, accounts, or backend. Adsgram is prepared but disabled until an approved placement ID is entered. Each color also has a number so the match does not depend on color alone.
+Every eighth consecutive catch activates a short Fever with extra points and sparks. Charged gold dots pay extra sparks; white prism dots match any color. A clean eight-catch wave pays a larger bonus. Catching dots, streaks, score milestones, and daily goals earn sparks naturally; no ad is needed to play, gain currency, or unlock gameplay.
 
-## Mobile layout
+The Spark Shop offers permanent cosmetic trails, a one-use Shield (35 sparks, protects one miss next run), and a one-use Focus (40 sparks, slows the first eight dots next run). A finished non-Zen run can continue **once** for 60 sparks, or optionally via a completed rewarded ad when configured. Bought perks are consumed at the start of an eligible run. Zen does not consume inventory.
 
-The menu and play screen fit the available visual viewport without page scrolling. Progress, goals, trails, help and settings open as compact overlays. The ring scales with the playfield; the primary controls remain at the bottom. Try the Pages URL in a Telegram mobile WebView as well as a browser because the Telegram header reduces available height.
+## Adsgram activation
 
-## Adsgram setup (disabled by default)
+Ads are **off** until you have an approved Reward block ID. Register your Telegram Mini App at `https://partner.adsgram.ai/registration`, add the BotFather direct Mini App link and your GitHub Pages URL, create a Reward block, and wait for approval. In `adsgram.js`, paste that ID into `rewardedBlockId`. Then commit and publish. Do not use an Interstitial block ID for this rewarded flow.
 
-1. Register as a publisher at `https://partner.adsgram.ai/registration` and create a Telegram Mini-app platform. Use your BotFather Mini App direct link, `https://thobilobar.github.io/TMA_Bdot/` and your bot ID.
-2. Create a **Reward** ad block and complete their approval process. Copy its Block ID.
-3. In `adsgram.js`, replace the empty `rewardedBlockId` value with the approved ID, then push the updated file. The Adsgram script is loaded only after a player voluntarily taps the reward button following a completed run.
-4. Test in Telegram online. Only a successful rewarded `show()` grants 15 local cosmetic sparks; skipped and failed ads grant nothing. Offline play remains unchanged. For valuable or transferable rewards, add server verification before awarding anything.
+The game initializes the SDK only when configured and online in Telegram. A rewarded offer appears only at game over. It starts on an explicit tap, pauses the game by design, and resumes only after the Reward `show()` promise resolves. Errors, skips, missing fill, duplicate taps, and leaving that result grant no continuation. The ad and the 60-spark continue are alternatives, both capped at one continuation for that run. Ads never interrupt a live run. Test with the provider's test/debug environment before production and disable debug for release.
 
-There is deliberately no interrupting ad during a run and no placeholder ad slot. An unconfigured build does not request the Adsgram SDK.
+Scores, sparks, inventory, and ad-granted continues are stored locally in the device's browser storage. They can be reset or modified by the player; they are suitable only for a personal, nontransferable game. Do not attach real prizes, a competitive payout leaderboard, or valuable currency until you add a trusted server with verified Telegram identity and server-side reward validation. Adsgram's optional Reward URL and server confirmation deserve a separate backend implementation when you reach that stage.
 
-## Update your GitHub Pages repo
+## Publish to GitHub Pages
 
-Copy the contents of this ZIP into `C:\TMA\Bdot`, beside your existing `.git` folder. Confirm that `index.html` and `game.js` are directly in `C:\TMA\Bdot`, not in a subfolder. Then run in PowerShell:
+Copy the contents of this ZIP to your existing repository folder, replacing matching files. Example PowerShell commands:
 
 ```powershell
 cd C:\TMA\Bdot
+Expand-Archive -Path "$HOME\Downloads\Bouncing_Dot_Hexshift_3.0.0_Studio_Rework.zip" -DestinationPath . -Force
 git status --short
 git add -A
-git commit -m "Refine Bouncing Dot mobile layout and prepare Adsgram"
+git commit -m "Expand Bouncing Dot with new modes and rewards"
 git push origin main
 ```
 
-Your GitHub Pages address remains `https://thobilobar.github.io/TMA_Bdot/`; the BotFather Web App URL does not need to change. Pages may take several minutes to update. The old `c2runtime.js`, `images/`, `media/`, `jquery*` and old CSS files can remain in your repository as unused leftovers. Once you have tested the new build and want a clean repository, remove them with a separate commit; this ZIP does not remove files from your laptop.
+The URL remains `https://thobilobar.github.io/TMA_Bdot/` if GitHub Pages is already configured at the repository root. The service worker cache version changes with this release. Close and reopen the Telegram Mini App after Pages finishes deploying. For local development, run `py -m http.server 8000` in the repository and visit `http://localhost:8000/`.
 
-To try it locally, use a local server (a `file:///` URL cannot register the offline worker):
-
-```powershell
-cd C:\TMA\Bdot
-py -m http.server 8000
-```
-
-Then open `http://localhost:8000/`. Stop the server with Ctrl+C. The app uses a service worker to cache its HTML, CSS, JS, icon and manifest after the first successful HTTPS load. The Telegram SDK is optional and loads asynchronously; offline gameplay does not depend on it. Adsgram remains disabled until configured.
-
-If Node.js is installed, the included deterministic smoke checks run with:
+## Checks
 
 ```powershell
 node tests/game-smoke.cjs
 node tests/offline-smoke.cjs
+node tests/ads-smoke.cjs
 ```
 
-## Storage and compatibility
-
-Scores, sparks, settings, cosmetics and goals use local browser storage, which can be cleared by the browser. The older Construct 2 score is not imported. Data is not synced across devices or verified by a server; don't treat local scores as a prize or competitive ranking. A daily run uses UTC date, so the challenge changes at 00:00 UTC (01:00 in Nigeria).
-
-Pause happens automatically when the page becomes hidden. The app caps pixel density at 2 for canvas performance, supports reduced motion, and offers sound/haptic toggles. Portrait phones are the main target. The Telegram SDK is not required for ordinary browser play.
-
-## Verification checklist
-
-1. First load online: home, help, four modes, collection and settings display correctly.
-2. Play Classic: left/right rotation, match, miss, score, 3-life result, retry.
-3. Play Rush to timer end; Zen and Daily; pause, resume and End run.
-4. Reload and confirm best score and sparks remain. Unlock a dot color and reload again.
-5. After visiting once, turn the device offline and reload the same Pages URL. Check the game loads; Telegram's outer client may still need connectivity to launch a Mini App.
-6. Test on Android and iPhone Telegram WebViews, including a small screen and a screen with a notch.
-
-## Engineering notes
-
-No build tools, third-party JavaScript frameworks or remote game assets. The only external request is Telegram's official optional bridge script. The game logic and rendering are in `game.js`; layouts in `game.css`; offline cache in `sw.js`. AdsGram is intentionally absent until ad placements and exact publisher block IDs are chosen. Rewarded ads would require trustworthy server-side reward handling if rewards carry real value.
+These check core scoring, timed/daily play, the gate change, shop purchase, shield, continue, and cache inventory. They do not replace a real visual and touch playtest inside Telegram on small Android and iPhone screens. The game background and hero art are original generated assets; controls and game effects are CSS/Canvas so they stay sharp and moving.
