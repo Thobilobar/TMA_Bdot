@@ -1,10 +1,12 @@
 /* Bump this release name whenever publishing changed files. */
-const CACHE = "bouncing-dot-skybound-4.2.0";
+const CACHE = "bouncing-dot-skybound-4.3.0";
 const FILES = [
   "./",
   "./index.html",
   "./style.css",
   "./game.js",
+  "./flight.js",
+  "./bootstrap.js",
   "./adsgram.js",
   "./reward-config.js",
   "./manifest.webmanifest",
@@ -41,8 +43,9 @@ self.addEventListener("activate", (event) =>
 );
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin)
-    return;
+  const url = new URL(req.url), root = new URL("./", self.location.href).pathname;
+  const allowed = new Set(FILES.map((file) => new URL(file, self.location.href).pathname));
+  if (req.method !== "GET" || url.origin !== self.location.origin || !url.pathname.startsWith(root) || !allowed.has(url.pathname)) return;
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);

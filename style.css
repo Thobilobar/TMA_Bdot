@@ -1917,3 +1917,5 @@ button:hover {
 @media (max-width:345px) { .journey-header h2 { font-size:21px; } .journey-current { font-size:9px; padding:8px; } .sky-gift { gap:7px; padding:10px; } .sky-gift > svg { width:27px; } }
 /* Keep the journey's exit above its sticky header. */
 .journey-view .close { z-index: 5; }
+/* Distinguish the forecast direction from the current flight's label. */
+#nextGateHint { display:grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid #fff7;background:#153b65c9;border-radius:50%;color:#fff4b4;font-size:18px;line-height:1;text-shadow:none; }

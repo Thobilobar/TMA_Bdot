@@ -1,4 +1,4 @@
-/* Skybound 4.2 — original Canvas arcade engine. No framework or runtime downloads. */
+/* Skybound 4.3 — original Canvas arcade engine. No framework or runtime downloads. */
 (() => {
   "use strict";
   const chestArt = (cls = "") =>
@@ -7,6 +7,7 @@
     icon = (name, cls = "") =>
       `<svg class="${cls}" aria-hidden="true"><use href="assets/icons.svg#${name}"/></svg>`,
     KEY = "bouncing-dot-skybound-v4";
+  const flight = window.SkyboundFlight;
   const palette = [
     "#ff897c",
     "#ffdf72",
@@ -63,7 +64,7 @@
     {
       id: "switch",
       name: "SWITCH",
-      desc: "Two gates. A whole new rhythm.",
+      desc: "Angled rebounds. Follow the next gate.",
       icon: "target",
     },
     {
@@ -139,22 +140,41 @@
       data.haptics = old.haptics !== false;
     }
   } catch (_) {}
-  for (const k of ["coins", "xp", "chest", "chests", "shield"])
-    data[k] = Math.max(0, Math.min(1e8, Number(data[k]) || 0));
-  data.level = Math.max(1, Math.min(Number.MAX_SAFE_INTEGER - 100, Math.floor(Number(data.level) || 1)));
-  if (!skins.some((s) => s.id === data.skin)) data.skin = "pip";
-  if (!Array.isArray(data.owned)) data.owned = ["pip"];
-  if (!Array.isArray(data.trails)) data.trails = ["spark"];
-  if (!data.shopWallets || typeof data.shopWallets !== "object") data.shopWallets = {};
-  if (!data.stars || typeof data.stars !== "object") data.stars = {};
-  if (!data.bests || typeof data.bests !== "object") data.bests = {};
-  if (!Array.isArray(data.quests.claimed)) data.quests.claimed = [];
-  for (const k of ["hits", "runs", "combo"])
-    data.stats[k] = Math.max(0, Math.floor(Number(data.stats[k]) || 0));
-  for (const k of ["hits", "runs", "combo"])
-    data.quests[k] = Math.max(0, Math.floor(Number(data.quests[k]) || 0));
-  for (const [k, v] of Object.entries(data.stars))
-    data.stars[k] = Math.max(0, Math.min(3, Number(v) || 0));
+  // Whitelist saved progress. Storage is untrusted input, never an HTML template.
+  const finite = (value, max = 1e9, fallback = 0) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.max(0, Math.min(max, Math.floor(n))) : fallback;
+  };
+  const record = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const original = data, defaults = fresh();
+  data = fresh();
+  for (const k of ["coins", "xp", "chest", "chests"]) data[k] = finite(original[k], 1e8);
+  data.shield = finite(original.shield, 9);
+  data.level = Math.max(1, finite(original.level, Number.MAX_SAFE_INTEGER - 100, 1));
+  for (const k of ["tutorial", "sound", "music", "motion", "haptics", "labels"])
+    data[k] = typeof original[k] === "boolean" ? original[k] : defaults[k];
+  data.owned = [...new Set(["pip", ...(Array.isArray(original.owned) ? original.owned : []).filter((id) => skins.some((skin) => skin.id === id))])];
+  data.skin = data.owned.includes(original.skin) ? original.skin : "pip";
+  data.trails = [...new Set(["spark", ...(Array.isArray(original.trails) ? original.trails : []).filter((id) => ["petal", "star"].includes(id))])];
+  data.trail = data.trails.includes(original.trail) ? original.trail : "spark";
+  for (const k of ["hits", "runs", "combo"]) data.stats[k] = finite(record(original.stats)[k]);
+  data.stars = Object.create(null);
+  for (const [key, value] of Object.entries(record(original.stars)))
+    if (/^[1-9]\d{0,15}$/.test(key) && Number.isSafeInteger(Number(key))) data.stars[key] = finite(value, 3);
+  data.bests = Object.create(null);
+  for (const [key, value] of Object.entries(record(original.bests)))
+    if (modes.some((m) => m.id === key) || /^daily-\d{4}-\d{2}-\d{2}$/.test(key)) data.bests[key] = finite(value);
+  const dailySave = record(original.daily);
+  data.daily.last = Number.isInteger(dailySave.last) && dailySave.last >= -1 && dailySave.last <= dayNumber() ? dailySave.last : -1;
+  data.daily.streak = finite(dailySave.streak, 7);
+  const questsSave = record(original.quests);
+  if (questsSave.day === today()) {
+    for (const k of ["hits", "runs", "combo"]) data.quests[k] = finite(questsSave[k]);
+    data.quests.claimed = [...new Set((Array.isArray(questsSave.claimed) ? questsSave.claimed : []).filter((n) => Number.isInteger(n) && n >= 0 && n <= 2))];
+  }
+  data.shopWallets = Object.create(null);
+  for (const [owner, value] of Object.entries(record(original.shopWallets)))
+    if (/^[1-9]\d{0,15}$/.test(owner) && Number.isSafeInteger(value) && value >= 0 && value <= 1e8 && value % 45 === 0) data.shopWallets[owner] = value;
   const save = () => {
     try {
       localStorage.setItem(KEY, JSON.stringify(data));
@@ -354,13 +374,13 @@
     };
   }
   function target() {
-    return (6 + 3 * run.gate - (run.rotation % 6)) % 6;
+    return ((run.side - run.rotation) % 6 + 6) % 6;
   }
   function warm() {
     setTimeout(() => window.BouncingDotAds?.prepare?.(), 1000);
   }
   function start(mode = modes[selected].id, level = data.level, skip = false) {
-    if (adPending) return;
+    if (adPending || !modes.some((m) => m.id === mode) || !Number.isSafeInteger(level) || level < 1 || level > data.level) return;
     modal = "";
     $("modal").classList.add("hidden");
     screen = "play";
@@ -377,6 +397,9 @@
       rotation: 0,
       angle: 0,
       gate: 0,
+      side: 0,
+      nextSide: 3,
+      ballTrail: [],
       hits: 0,
       misses: 0,
       score: 0,
@@ -439,7 +462,9 @@
   }
   function spawn() {
     if (!run) return;
-    const n = run.spawned++,
+    const previous = run.orb,
+      from = previous ? flight.point(previous) : {x:0, y:0},
+      n = run.spawned++,
       echo = run.nextEcho;
     run.nextEcho = null;
     const random = () => run.mode === "daily" ? dailyRandom() : Math.random();
@@ -447,10 +472,15 @@
     const phrases = ["FLOW", "GATE HOP", "GOLD RUSH", "ECHO TRAIL"];
     const offset = run.mode === "adventure" ? (run.level - 1) % 4 : run.mode === "daily" ? dayNumber() % 4 : 0;
     const phrase = run.mode === "zen" || run.tutorial || n < 3 ? "FLOW" : phrases[(Math.floor(n / 6) + offset) % phrases.length];
-    const oldGate = run.gate;
-    if (n > 0 && !run.tutorial && (run.mode === "switch" ||
-        (run.mode === "adventure" && run.level % 4 === 0) || phrase === "GATE HOP"))
-      run.gate = 1 - run.gate;
+    const sideFor = (index, current) => {
+      const nextPhrase = phrases[(Math.floor(index / 6) + offset) % phrases.length];
+      const switchback = !run.tutorial && run.mode !== "zen" && (run.mode === "switch" || (run.mode === "adventure" && run.level % 4 === 0) || (index >= 6 && nextPhrase === "GATE HOP"));
+      const jump = switchback && index > 1 ? [3, 2, 4, 3][index % 4] : 3;
+      return (current + jump) % 6;
+    };
+    run.side = n === 0 ? 0 : run.nextSide;
+    run.gate = run.side === 3 ? 1 : 0;
+    run.nextSide = sideFor(n + 1, run.side);
     const pressure = Math.min(1, n / 65);
     const base = run.mode === "zen" ? 2.3 : run.mode === "blitz" ? 1.42 :
       run.mode === "adventure" ? Math.max(1.55, 1.95 - Math.log2(run.level + 1) * 0.055) : 1.85;
@@ -462,6 +492,7 @@
     run.nextColor = echoOrb ? (color + 1) % 6 : (color + 1 + Math.floor(random() * 5)) % 6;
     run.orb = {
       color, p: run.tutorial && run.tutorialStep === 0 ? 0.32 : 0, duration,
+      from, to: flight.contact(run.side), previousColor: previous?.color ?? color,
       prism: !run.tutorial && n > 0 && (n % 24 === 23 || (run.relief > 0 && n % 2 === 0)),
       gold: !run.tutorial && n > 0 && (phrase === "GOLD RUSH" ||
         (run.mode === "adventure" && run.level % 3 === 0 && n % 3 === 0)),
@@ -469,9 +500,8 @@
     };
     run.phrase = phrase;
     run.surge = phrase === "GOLD RUSH";
-    run.warmup = run.tutorial ? 0 : oldGate !== run.gate ? 0.42 : n === 0 ? 0.45 : 0.12;
+    run.warmup = run.tutorial ? 0 : n === 0 ? 0.45 : 0;
     if (!run.tutorial && n > 0 && n % 6 === 0) announce(phrase + "!");
-    else if (oldGate !== run.gate) announce(run.gate ? "BOTTOM GATE" : "TOP GATE");
     if (echo != null) announce("ECHO · FOLLOW THE COLORS");
     hud();
   }
@@ -511,11 +541,10 @@
         : `${r.combo} IN A ROW · ×${Math.min(4, 1 + Math.floor(r.combo / 4))}`;
     $("controlHint").innerHTML = r.shield
       ? "SHIELD<br>READY"
-      : r.gate
-        ? "TAP A GEM<br>TO BOTTOM"
-        : "TAP A GEM<br>TO TOP";
+      : "TAP A COLOR<br>TO THE GATE";
     $("flightPhrase").textContent = r.tutorial ? "TAP A COLORED SIDE" : r.phrase || "FLOW";
     $("nextOrb").style.background = palette[r.nextColor ?? 0];
+    $("nextGateHint").textContent = ["↑", "↗", "↘", "↓", "↙", "↖"][r.nextSide];
     $("nextOrb").setAttribute?.("aria-label", "Next color " + (r.nextColor + 1));
     $("flightReadout").classList.toggle("hidden", r.tutorial);
     $("coach").classList.toggle("hidden", !r.tutorial);
@@ -525,8 +554,8 @@
         ? "YOUR TURN!"
         : "TURN THE PORTAL";
       $("coachBody").textContent = r.tutorialStep
-        ? "Tap the blue gem to bring it to the top."
-        : "Tap the pink gem, or press RIGHT.";
+        ? "The ball rebounds. Tap blue to match the bottom gate."
+        : "Tap pink to match the glowing gate. Watch it rebound.";
     }
   }
   function turn(dir) {
@@ -556,7 +585,7 @@
   function selectGem(color) {
     if (!run || !["playing", "ready", "countdown"].includes(run.phase) || modal || color == null) return;
     const step = Math.PI / 3,
-      base = 3 * run.gate - color;
+      base = run.side - color;
     // Pick the equivalent orientation nearest the visible ring, rather than a
     // queued destination. Rapid taps can then retarget without a long spin.
     const destination = base + 6 * Math.round((run.angle / step - base) / 6);
@@ -585,13 +614,13 @@
   }
   function burst(color, count = 20) {
     if (reduced()) return;
-    const g = geometry(),
-      y = g.y + (run.gate ? 1 : -1) * g.r * 0.866;
+    const g = geometry(), contact = flight.contact(run.side),
+      x = g.x + contact.x * g.r, y = g.y + contact.y * g.r;
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2,
         v = 30 + Math.random() * 150;
       particles.push({
-        x: g.x,
+        x,
         y,
         vx: Math.cos(a) * v,
         vy: Math.sin(a) * v,
@@ -617,15 +646,14 @@
           const m = r.mode,
             l = r.level;
           start(m, l, true);
-          announce("LET’S FLY!");
+          readyRun("First flight complete!");
           return;
         }
-        r.rotation = 0;
-        r.angle = 0;
         spawn();
       } else {
-        r.orb.p = 0;
-        toast("Turn until the blue gem is at the top.");
+        r.orb.p = 1;
+        spawn();
+        toast("Tap the matching color to the glowing gate.");
       }
       hud();
       return;
@@ -801,7 +829,7 @@
         )
         .join(
           "",
-        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.2.0 · Progress saved on this device.</p>`,
+        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.3.0 · Progress saved on this device.</p>`,
     );
   }
   function collection() {
@@ -847,7 +875,7 @@
     return `<section class="sky-gift">${icon("gift")}<div><b>${title}</b><small id="giftDetail">${detail}</small></div><button class="gift-watch" data-action="shop-ad" ${!enabled || adPending ? "disabled" : ""}>${pending ? "CHECK" : shopState?.error ? "RETRY" : "▶ +45"}</button></section><p class="gift-note">Coins buy orbs, trails, shields and continues. Daily reset: 00:00 UTC.</p>`;
   }
   function syncShopWallet(state) {
-    if (!state?.walletOwner || !Number.isSafeInteger(state.totalShopCoins) || state.totalShopCoins < 0) return;
+    if (!/^[1-9]\d{0,15}$/.test(state?.walletOwner || "") || !Number.isSafeInteger(state.totalShopCoins) || state.totalShopCoins < 0 || state.totalShopCoins > 1e8 || state.totalShopCoins % 45 !== 0) return;
     const old = Math.max(0, Number(data.shopWallets[state.walletOwner]) || 0);
     const delta = Math.max(0, state.totalShopCoins - old);
     if (delta) {
@@ -1007,7 +1035,7 @@
     sound(920, 0.2);
   }
   async function adContinue(button) {
-    if (adPending || !run || run.continued) return;
+    if (adPending || !run || run.phase !== "finished" || run.win || run.mode === "zen" || run.continued) return;
     const original = run;
     original.rewardRunId ||= window.crypto?.randomUUID?.();
     adPending = true;
@@ -1128,15 +1156,15 @@
   };
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button");
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || adPending) return;
     const action = b.dataset.action;
-    if (action) actions[action]?.(b);
+    if (action && Object.prototype.hasOwnProperty.call(actions, action)) actions[action](b);
     musicSync(true);
     if (b.dataset.mode != null) {
-      selected = Number(b.dataset.mode);
-      homeUpdate();
+      const index = Number(b.dataset.mode);
+      if (Number.isInteger(index) && index >= 0 && index < modes.length) { selected = index; homeUpdate(); }
     }
-    if (b.dataset.toggle) {
+    if (["music", "sound", "motion", "haptics", "labels"].includes(b.dataset.toggle)) {
       data[b.dataset.toggle] = !data[b.dataset.toggle];
       musicSync(true);
       save();
@@ -1145,6 +1173,7 @@
     }
     if (b.dataset.skin) {
       const s = skins.find((s) => s.id === b.dataset.skin);
+      if (!s) return;
       if (!data.owned.includes(s.id)) {
         if (data.coins < s.cost) {
           toast(`${s.cost - data.coins} more coins to meet ${s.name}`);
@@ -1175,7 +1204,7 @@
       shop();
       sound(750);
     }
-    if (b.dataset.trail) {
+    if (["petal", "star"].includes(b.dataset.trail)) {
       const t = b.dataset.trail,
         cost = t === "star" ? 180 : 120;
       if (!data.trails.includes(t)) {
@@ -1204,7 +1233,7 @@
         quests();
       }
     }
-    if (b.dataset.level && Number(b.dataset.level) <= data.level) start("adventure", Number(b.dataset.level), true);
+    if (b.dataset.level && Number.isSafeInteger(Number(b.dataset.level)) && Number(b.dataset.level) > 0 && Number(b.dataset.level) <= data.level) start("adventure", Number(b.dataset.level), true);
   });
   let pointer = null;
   canvas.addEventListener("pointerdown", (e) => {
@@ -1246,6 +1275,7 @@
     if (pointer?.id === e.pointerId) pointer = null;
   });
   document.addEventListener("keydown", (e) => {
+    if (adPending) return;
     if (modal && e.key === "Tab") {
       const buttons = [
         $("modal").querySelector(".close"),
@@ -1299,6 +1329,15 @@
     t.setBackgroundColor?.("#143c68");
     t.disableVerticalSwipes?.();
     t.onEvent?.("viewportChanged", fit);
+    t.onEvent?.("deactivated", () => {
+      if (["playing", "countdown"].includes(run?.phase)) pause();
+      musicAudio?.pause();
+    });
+    t.onEvent?.("activated", () => {
+      last = performance.now();
+      musicSync();
+      if (modal === "shop") refreshShop();
+    });
     if (run) warm();
     if (modal === "shop") shop();
   }
@@ -1637,17 +1676,19 @@
       }
       ctx.restore();
     }
-    const gateY = g.y + (r.gate ? 1 : -1) * g.r * 0.91;
+    const destination = flight.edge(r.side), nextGate = flight.edge(r.nextSide);
+    const gateX = g.x + destination.x * g.r, gateY = g.y + destination.y * g.r;
+    ctx.save();
+    ctx.translate(gateX, gateY);
+    ctx.rotate(r.side * Math.PI / 3);
     ctx.fillStyle = "#fff4bc";
     ctx.strokeStyle = "#79609e";
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(g.x, gateY + (r.gate ? 1 : -1) * (g.r < 110 ? 20 : 32));
-    ctx.lineTo(g.x - 8, gateY + (r.gate ? 1 : -1) * (g.r < 110 ? 30 : 44));
-    ctx.lineTo(g.x + 8, gateY + (r.gate ? 1 : -1) * (g.r < 110 ? 30 : 44));
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(-8, -36); ctx.lineTo(8, -36); ctx.closePath();
+    ctx.fill(); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.globalAlpha = 0.5; ctx.strokeStyle = "#f0fbff"; ctx.lineWidth = 2;
+    ctx.setLineDash([3,4]); ctx.beginPath();
+    ctx.arc(g.x + nextGate.x * g.r * 1.1, g.y + nextGate.y * g.r * 1.1, 7, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     if (r.shield) {
       ctx.strokeStyle = "#e2fcff99";
       ctx.lineWidth = 2;
@@ -1659,60 +1700,44 @@
     }
     const o = r.orb;
     if (o) {
-      const oy = g.y + (r.gate ? 1 : -1) * g.r * 0.91 * (0.06 + o.p * 0.94),
-        or = Math.min(18, g.r * 0.15);
-      ctx.strokeStyle = "#e7faff28";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([3, 6]);
-      ctx.beginPath();
-      ctx.moveTo(g.x, g.y);
-      ctx.lineTo(g.x, gateY);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      for (let j = 7; j > 0; j--) {
-        const ty = oy - (r.gate ? 1 : -1) * j * 6;
-        ctx.globalAlpha = (8 - j) * 0.035;
-        if (data.trail === "star")
-          star(ctx, g.x + Math.sin(j + t * 5) * 3, ty, or * 0.45, "#fff1a1", t);
+      const position = flight.point(o), ox = g.x + position.x * g.r, oy = g.y + position.y * g.r,
+        or = Math.min(18, g.r * 0.15),
+        tint = o.prism ? "#fff6c2" : flight.color(palette[o.previousColor], palette[o.color], o.p / 0.14);
+      ctx.strokeStyle = "#e7faff28"; ctx.lineWidth = 1.5; ctx.setLineDash([3, 7]);
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(gateX, gateY); ctx.stroke(); ctx.setLineDash([]);
+      if (r.spawned > 1 && o.p < 0.16 && !reduced()) {
+        ctx.save(); ctx.globalAlpha = (1 - o.p / 0.16) * 0.7;
+        ctx.strokeStyle = palette[o.previousColor]; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(g.x + o.from.x * g.r, g.y + o.from.y * g.r, or * (1 + o.p * 8), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      }
+      const trail = r.ballTrail;
+      for (let j = 0; j < trail.length; j++) {
+        const point = trail[j], tx = g.x + point.x * g.r, ty = g.y + point.y * g.r;
+        ctx.globalAlpha = (j + 1) / trail.length * 0.24;
+        if (data.trail === "star") star(ctx, tx, ty, or * 0.35, "#fff1a1", t + j);
         else if (data.trail === "petal") {
-          ctx.fillStyle = "#ffc3df";
-          ctx.beginPath();
-          ctx.ellipse(
-            g.x + Math.sin(j + t * 3) * 5,
-            ty,
-            or * 0.3,
-            or * 0.6,
-            t,
-            0,
-            Math.PI * 2,
-          );
-          ctx.fill();
-        } else {
-          ctx.fillStyle = skin().color;
-          ctx.beginPath();
-          ctx.arc(g.x, ty, or * (0.8 - j * 0.06), 0, Math.PI * 2);
-          ctx.fill();
-        }
+          ctx.fillStyle = "#ffc3df"; ctx.beginPath(); ctx.ellipse(tx, ty, or * 0.25, or * 0.45, t+j, 0, Math.PI * 2); ctx.fill();
+        } else { ctx.fillStyle = point.color; ctx.beginPath(); ctx.arc(tx, ty, or * (0.25 + j / Math.max(1, trail.length) * 0.45), 0, Math.PI * 2); ctx.fill(); }
       }
       ctx.globalAlpha = 1;
       orb(
         ctx,
-        g.x,
+        ox,
         oy,
         or,
-        o.prism ? "#fff6c2" : palette[o.color],
+        tint,
         o.prism ? "#cba4e9" : palette[o.color],
         motion,
         !o.prism && !o.gold,
       );
       if (o.gold) {
         ctx.strokeStyle = "#ffe48a"; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(g.x, oy, or + 5, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(ox, oy, or + 5, 0, Math.PI * 2); ctx.stroke();
       }
       if (o.prism)
         star(
           ctx,
-          g.x,
+          ox,
           oy,
           or * 0.55,
           o.gold ? "#c68b2a" : "#9b71be",
@@ -1722,7 +1747,7 @@
         ctx.strokeStyle = "#fff9cd";
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(g.x, oy, or + 7 + Math.sin(t * 7) * 2, 0, Math.PI * 2);
+        ctx.arc(ox, oy, or + 7 + Math.sin(t * 7) * 2, 0, Math.PI * 2);
         ctx.stroke();
       }
       if (data.labels || r.tutorial) {
@@ -1731,7 +1756,7 @@
         ctx.textAlign = "center";
         ctx.fillText(
           ["●", "▲", "✚", "◆", "★", "♥"][o.color],
-          g.x,
+          ox,
           oy + or + 15,
         );
       }
@@ -1791,9 +1816,13 @@
         if (run.phase === "playing" && !modal) {
           run.elapsed += dt;
           run.warmup = Math.max(0, run.warmup - dt);
-          const held = run.tutorial && run.tutorialStep === 0 && target() !== 5;
+          const held = run.tutorial && target() !== run.orb.color;
           if (!held && run.warmup === 0) {
             run.orb.p += dt / run.orb.duration;
+            run.orb.p = Math.min(1, run.orb.p);
+            const point = flight.point(run.orb);
+            run.ballTrail.push({...point, color: palette[run.orb.color]});
+            if (run.ballTrail.length > 12) run.ballTrail.shift();
             if (run.orb.p >= 1) catchOrb();
           }
           if (
@@ -1863,6 +1892,11 @@
         autoTurning: !!run?.autoTurn,
         portal: run ? geometry() : null,
         gate: run?.gate,
+        side: run?.side,
+        nextSide: run?.nextSide,
+        ball: run?.orb ? flight.point(run.orb) : null,
+        flightFrom: run?.orb ? {...run.orb.from} : null,
+        flightTo: run?.orb ? {...run.orb.to} : null,
         target: run ? target() : null,
         color: run?.orb?.color,
         prism: run?.orb?.prism,

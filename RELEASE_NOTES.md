@@ -1,3 +1,14 @@
+# Skybound 4.3.0
+
+- Continuous ball travel: new flights start at the last collision point; no center respawns between catches.
+- Opposite-edge rebounds plus diagonal Switch/Gate Hop routes, contact pulses, real motion trails, color transitions and a next-direction preview.
+- Updated playable lesson teaches the rebound and hands off through readiness. Safe pauses/continues remain.
+- Allowlisted saved-state repair, defensive control dispatch, pinned reward origin, bounded/validated reward responses and inactive-ad guards.
+- Local bootstrap file, explicit CSP, no-referrer policy and a narrowly scoped offline cache.
+- Backend strict payload checks, bounded reads/deadlines, privacy-preserving security headers and transactional per-user request throttles. Existing callback secret, namespace, migration and records retained.
+- Actual Workers-runtime test for concurrent consumption, user isolation and restart persistence.
+- Cache release 4.3.0; existing player progress retained.
+
 # Skybound 4.2.0
 
 - Expanded touch sectors: tap any visible colored side across the arena for a smooth shortest turn; neutral center taps do nothing. Explicit buttons/swipes remain manual steps.

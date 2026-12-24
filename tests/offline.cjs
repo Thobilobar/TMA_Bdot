@@ -29,7 +29,7 @@ const cache = {
   },
 };
 const self = {
-  location: { origin: "https://example.test" },
+  location: { origin: "https://example.test", href: root + "sw.js" },
   clients: { claim: async () => {} },
   skipWaiting: async () => {},
   addEventListener: (n, f) => (handlers[n] = f),
@@ -39,7 +39,7 @@ const caches = {
   keys: async () => [
     "other-app",
     "bouncing-dot-hexshift-v7",
-    "bouncing-dot-skybound-4.2.0",
+    "bouncing-dot-skybound-4.3.0",
   ],
   delete: async (k) => deleted.push(k),
 };
@@ -80,6 +80,8 @@ let pending;
     respondWith: () => (intercepted = true),
   });
   assert(!intercepted, "never cache ad SDK");
+  assert.equal(await request("../another-project/", "navigate"),undefined,"never replace another project with this game");
+  assert.equal(await request("unknown-endpoint", "navigate"),undefined,"unknown routes never receive cached game HTML");
   console.log(
     "Offline: all files exist, GitHub subpath, query links, immediate cache, external exclusion and old-cache cleanup passed",
   );

@@ -78,6 +78,7 @@ function harness(saved, legacy) {
     Date,
     console,
   };
+  vm.runInNewContext(fs.readFileSync(__dirname + "/../flight.js", "utf8"), context);
   vm.runInNewContext(code, context);
   const click = (dataset) =>
     listeners.click({
@@ -107,7 +108,7 @@ assert.equal(h.snap().hits, 0);
 h.click({ action: "right" });
 h.step(2);
 assert.equal(h.elems.coachCount.textContent, "2 / 2");
-for (let i = 0; i < 3; i++) h.click({ action: "right" });
+h.click({ action: "left" });
 h.step(2.2);
 assert(!h.snap().tutorial, "lesson hands off to actual mode");
 function match(h) {
@@ -410,3 +411,29 @@ const beyond=harness({tutorial:true,level:10005});
 beyond.click({action:"play"});assert.equal(beyond.snap().level,10005);
 assert(beyond.snap().duration>=1.25);
 console.log("Journey progression has no 999-island cap");
+
+const continuity = harness({tutorial:true});
+continuity.click({mode:'1'});continuity.click({action:'play'});
+for(let i=0;i<60;i++){
+ const before=continuity.snap(), contact=before.flightTo;
+ match(continuity);
+ const after=continuity.snap();
+ assert(Math.hypot(after.flightFrom.x-contact.x,after.flightFrom.y-contact.y)<1e-9,'next flight begins at the exact last collision point');
+ assert(Math.hypot(after.ball.x,after.ball.y)>.65,'a catch never respawns the ball in the middle');
+ assert(after.side!==before.side,'each rebound has a new destination');
+ assert.equal(after.side,before.nextSide,'next-gate preview is accurate');
+}
+console.log('60 rebounds stay continuous at the edge with accurate next-gate previews');
+const malicious = JSON.parse('{"coins":"Infinity","level":"<img src=x onerror=alert(1)>","owned":["pip","<script>"],"trail":"<svg>","stats":{"hits":"Infinity"},"stars":{"__proto__":3,"1":2,"oops":3},"quests":{"claimed":["<script>",0,0,7]},"daily":{"last":999999999,"streak":99},"shopWallets":{"__proto__":45,"123":"bad"}}');
+const repaired=harness(malicious);
+assert.equal(repaired.snap().coins,0);assert.equal(repaired.data().level,1);
+assert.equal(repaired.data().stats.hits,0);assert.equal(repaired.data().daily.last,-1);
+assert.equal(repaired.data().stars['1'],2);
+assert(!JSON.stringify(repaired.data()).includes('<script>'));
+assert(!Object.hasOwn(repaired.data().stars,'__proto__'));
+assert.deepEqual(repaired.data().owned,['pip']);
+console.log('Malformed saves are normalized through an allowlisted progress schema');
+
+const quiet=harness({tutorial:true});quiet.click({mode:'5'});quiet.click({action:'play'});
+for(let i=0;i<30;i++){assert([0,3].includes(quiet.snap().side),'Zen keeps calm opposite-gate rebounds');match(quiet);}
+console.log('Zen stays on its calm route across every phrase boundary');

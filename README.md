@@ -1,4 +1,4 @@
-# Bouncing Dot: Skybound — 4.2.0
+# Bouncing Dot: Skybound — 4.3.0
 
 A complete new visual game built for Telegram Mini Apps and GitHub Pages. No install step, framework, build process, server, or paid engine is required. The playable engine uses Canvas, with original generated environment/chest artwork, original vector icons and portal artwork, locally bundled Nunito fonts, procedural animation and sound effects, and an original generated instrumental loop.
 
@@ -25,7 +25,7 @@ Turn left or right to place the matching gem at the marked gate. Tap the gem you
 - **Adventure:** short islands with one to three stars. Miss-free flights earn three stars. The first completion grants a bonus; replaying does not duplicate the completion bonus. Golden islands increase golden dots, switch islands move the target gate, and storm trials have two hearts. Speed has a floor, so higher islands introduce patterns rather than impossible reaction times. Environments change every eight islands. The journey is a full-page, continuously scrollable route. It starts near the current island, adds islands as you scroll, and keeps at most 40 rows in the DOM. Progression is no longer capped at island 999.
 - **Endless:** three hearts, a gradually accelerating chase for a personal best.
 - **Blitz:** one heart, shorter arrival times, doubled points.
-- **Switch:** the target alternates between top and bottom after every catch.
+- **Switch:** the ball follows changing cross-portal and diagonal rebound routes. The next arrow forecasts the next gate before the current catch.
 - **Time Attack:** 45 seconds. Catches add a little time; misses remove three seconds.
 - **Zen Garden:** no lives to lose. End the run from Pause to bank the result.
 - **Daily Flight:** a fixed daily color sequence shared by players on the same day, with a separate local daily best. No global leaderboard is claimed.
@@ -77,3 +77,11 @@ After an ad or coin continue, the run stays frozen until **I’M READY**, then s
 Flights alternate Flow, Gate Hop, Gold Rush and Echo Trail. A next-color preview is accurate, gate changes include a short visual preparation interval, treasure chains earn extra coins, sustained streaks can recover hearts, and misses trigger a brief gentler recovery. Golden dots retain their actual matching color and receive a gold rim. Daily Flight keeps a shared deterministic color sequence.
 
 Checks: `node tests/game.cjs`, `node tests/ads.cjs`, `node tests/shop-ads.cjs`, `node tests/offline.cjs`. The separate backend folder has its own test command.
+
+## Continuous flight and security (4.3.0)
+
+The first ball launches from the center. Every later flight starts at its exact previous edge contact, including after a miss. The ball rebounds across the portal; Switch and Gate Hop can redirect it diagonally. Its trail follows its real path, contact pulses explain each rebound, and its next color blends in briefly after impact. The next-color swatch and direction arrow are real forecasts, not decoration. The second onboarding catch now teaches a bottom-gate rebound, and finishing the lesson waits for readiness before the actual run.
+
+Saved progress is normalized through an allowlist; malformed values, unknown inventory, prototype-like keys, invalid counters and unexpected DOM actions are rejected. Reward requests send only known fields to the pinned production API, reject redirects, bound response sizes, validate the reward purpose/identity/counter, and refuse to open ads while the app is inactive. The production HTML has a Content Security Policy and no inline boot script. External SDKs remain trusted dependencies; ad creative frames retain HTTPS access.
+
+The backend uses bounded/schema-checked JSON, request-read deadlines, narrow CORS, no-cache/security headers, and transactional per-user request budgets (60 player requests/minute, 30 callback requests/minute). Shop gift limits and callback verification are unchanged. The Workers-runtime test checks concurrent consumption, account isolation and persisted SQLite state across restart. See the security review in the package root for boundaries. This preserves offline play; it does not make local coins or scores authoritative.
