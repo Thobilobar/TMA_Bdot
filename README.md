@@ -1,10 +1,10 @@
-# Bouncing Dot: Skybound — 4.3.0
+# Bouncing Dot: Skybound — 4.4.0
 
-A complete new visual game built for Telegram Mini Apps and GitHub Pages. No install step, framework, build process, server, or paid engine is required. The playable engine uses Canvas, with original generated environment/chest artwork, original vector icons and portal artwork, locally bundled Nunito fonts, procedural animation and sound effects, and an original generated instrumental loop.
+A complete new visual game built for Telegram Mini Apps and GitHub Pages. No install step, framework, build process or paid engine is required for the static game; verified ad rewards use the supplied Cloudflare backend. The playable engine uses Canvas, with original generated environment/chest artwork, original vector icons and portal artwork, locally bundled Nunito fonts, procedural animation and sound effects, and an original generated instrumental loop.
 
 ## Put it on GitHub Pages
 
-Extract the **contents** of the ZIP into your existing repository root. `index.html`, `game.js`, `style.css`, and `assets/` must sit at the root, not inside a new enclosing folder. Replace matching files. No bot or Mini App URL change is needed.
+Extract the archive, then copy **the contents of game/** into your existing repository root. `index.html`, `game.js`, `style.css`, and `assets/` must sit at the root, not inside a new enclosing folder. Replace matching files. No bot or Mini App URL change is needed.
 
 From PowerShell in your repository folder:
 
@@ -42,7 +42,7 @@ Results settle through an incremental reward ledger. Continuing a run cannot dup
 
 ## Adsgram with Cloudflare confirmation
 
-This release requires the backend supplied in the sibling `cloudflare-rewards` folder. Follow its README first, then publish this game. `reward-config.js` contains only the public Worker origin. With an empty origin, the ad option is unavailable; normal gameplay remains available.
+This release requires the already-deployed backend supplied as source in the sibling `cloudflare-rewards` folder. Follow **MEDIATION_SETUP_4.4.0.md** at archive root; do not rerun initial backend setup. `reward-config.js` contains only the public Worker origin. With an empty origin, the ad option is unavailable; normal gameplay remains available.
 
 Reward block **67445** remains configured. The server validates Telegram identities using the production public key and Bot ID **9229786292**; your bot token is not required. An ad opens only after the server has created a pending attempt. A completed SDK result then needs the protected Adsgram server callback before the game grants its once-per-run continue.
 
@@ -85,3 +85,11 @@ The first ball launches from the center. Every later flight starts at its exact 
 Saved progress is normalized through an allowlist; malformed values, unknown inventory, prototype-like keys, invalid counters and unexpected DOM actions are rejected. Reward requests send only known fields to the pinned production API, reject redirects, bound response sizes, validate the reward purpose/identity/counter, and refuse to open ads while the app is inactive. The production HTML has a Content Security Policy and no inline boot script. External SDKs remain trusted dependencies; ad creative frames retain HTTPS access.
 
 The backend uses bounded/schema-checked JSON, request-read deadlines, narrow CORS, no-cache/security headers, and transactional per-user request budgets (60 player requests/minute, 30 callback requests/minute). Shop gift limits and callback verification are unchanged. The Workers-runtime test checks concurrent consumption, account isolation and persisted SQLite state across restart. See the security review in the package root for boundaries. This preserves offline play; it does not make local coins or scores authoritative.
+
+## Verified mediation (4.4.0)
+
+The new ad-providers.js file must ship with the game. Its evaluation makes no external SDK requests. Adsgram remains the initial provider. The server can enable one Monetag shop fallback after a definite no-fill/pre-display SDK failure. Monetag uses rewarded interstitial zone 12557120 with per-show ymid references and server postback confirmation. SDK Promise resolution alone grants nothing. OnClickA spot 6157458 is staged only; TADS is excluded.
+
+Coins remain +45, one hour apart, twice per UTC day shared across providers. The backend supplies the displayed daily allowance/cooldown, with settings for a later four/day, 30-minute experiment. A pending Monetag delivery reserves its slot; a definitive cancelled/no-fill delivery releases it. Completed/confirmed Monetag gifts recover through cumulative server checkpoints, including after a late callback or app reload. Settings → Ads & data explains optional advertising and reward data use.
+
+See MEDIATION_SETUP_4.4.0.md at archive root for publication, the separate private postback file, activation and staged OnClickA requirements. Keep callback keys out of this folder and GitHub. Existing source tests include tests/mediation.cjs; that integration test imports the sibling cloudflare-rewards folder from the full archive. Live provider fill is not established by mocks.

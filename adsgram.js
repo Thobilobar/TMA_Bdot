@@ -1,4 +1,4 @@
-/* Adsgram 67445: completion plus a server callback is required to continue.
+/* Verified mediation: Adsgram baseline, Monetag shop fallback, OnClickA staged.
    There is deliberately no client-only fallback when the server is unavailable. */
 (() => {
   "use strict";
@@ -19,7 +19,7 @@
   // worthless without a signed identity and a server-confirmed provider callback.
   try {
     const saved = JSON.parse(localStorage.getItem(SHOP_KEY) || "null");
-    if (saved?.kind === "shop" && saved.completed === true && uuid.test(saved.runId || "") && uuid.test(saved.attemptId || "") && Number.isFinite(saved.savedAt) && Date.now() >= saved.savedAt - 60000 && Date.now() - saved.savedAt < 600000 && saved.expiresAt > Date.now())
+    if (saved?.kind === "shop" && saved.completed === true && uuid.test(saved.runId || "") && uuid.test(saved.attemptId || "") && Number.isFinite(saved.savedAt) && Date.now() >= saved.savedAt - 60000 && Date.now() - saved.savedAt < (saved.provider === "monetag" ? 48 * 3600000 : 600000) && saved.expiresAt > Date.now())
       pending.set(saved.runId, saved);
   } catch (_) {}
   function remember(attempt) {
@@ -47,8 +47,8 @@
           "Content-Type": "application/json",
           Authorization: "tma " + window.Telegram.WebApp.initData,
         },
-        body: JSON.stringify(path === "/v1/shop" ? {} : {
-          runId: input.runId, attemptId: input.attemptId, kind: input.kind || "continue",
+        body: JSON.stringify(["/v1/shop", "/v1/diagnostics"].includes(path) ? {} : {
+          runId: input.runId, attemptId: input.attemptId, kind: input.kind || "continue", deliveryId: input.deliveryId, reason: input.reason,
         }),
       });
       let body;
@@ -85,6 +85,7 @@
     }
   }
   function ready() {
+    if (window.SkyboundAdProviders) return window.SkyboundAdProviders.prepare("adsgram");
     if (controller) return Promise.resolve(controller);
     if (loading) return loading;
     loading = new Promise((resolve, reject) => {
@@ -154,7 +155,7 @@
       }
       if (Date.now() + delay > deadline)
         throw error(
-          "Confirmation is delayed. Tap CHECK REWARD to try again.",
+          attempt.provider === "monetag" ? "Reward confirmation is delayed. Check again later; no second ad is needed." : "Confirmation is delayed. Tap CHECK REWARD to try again.",
           "VERIFICATION_PENDING",
         );
       await new Promise((resolve) => setTimeout(resolve, delay));
@@ -165,7 +166,22 @@
     available,
     hasPending: (runId) => !!pending.get(runId)?.completed,
     pendingShop: () => [...pending.values()].find((a) => a.kind === "shop" && a.completed && (!a.expiresAt || a.expiresAt > Date.now())) || null,
-    shopStatus: () => available() ? api("/v1/shop", {}) : Promise.reject(error("Open the game in Telegram while online to claim a sky gift.", "NOT_CONFIGURED")),
+    shopStatus: async () => {
+      if (!available()) throw error("Open the game in Telegram while online to claim a sky gift.","NOT_CONFIGURED");
+      const state = await api("/v1/shop", {});
+      for (const [key,attempt] of pending) {
+        if (attempt.kind === "shop" && attempt.provider === "monetag" && !state.recoverableAttempt && state.activeAttempt?.attemptId !== attempt.attemptId) { pending.delete(key); try { localStorage.removeItem(SHOP_KEY); } catch (_) {} }
+      }
+      const recoverable = state.recoverableAttempt;
+      if (recoverable?.provider === "monetag" && recoverable.kind === "shop" && (recoverable.clientComplete === true || recoverable.callbackReceived === true) && uuid.test(recoverable.runId || "") && uuid.test(recoverable.attemptId || "") && recoverable.expiresAt > Date.now()) {
+        const attempt = {...recoverable,completed:true}; pending.set(attempt.runId,attempt); remember(attempt);
+      }
+      if (state.activeAttempt?.provider === "monetag" && state.activeAttempt.callbackReceived && !state.activeAttempt.clientComplete) {
+        const attempt = {...state.activeAttempt,completed:true}; pending.set(attempt.runId,attempt); remember(attempt);
+      }
+      return state;
+    },
+    diagnostics: () => available() ? api("/v1/diagnostics",{}) : Promise.reject(error("Open in Telegram","NOT_CONFIGURED")),
     prepare: () =>
       available() ? ready().catch(() => null) : Promise.resolve(null),
     async showRewarded({ runId, onStatus, kind = "continue", returnGrant = false } = {}) {
@@ -195,6 +211,8 @@
             kind,
             attemptId: state.attemptId,
             expiresAt: state.expiresAt,
+            provider: state.provider || "adsgram", deliveryId: state.deliveryId || state.attemptId,
+            fallbackAvailable: state.fallbackAvailable === true, ymid: state.ymid, zoneId: state.zoneId,
             completed: state.clientComplete || state.status === "consumed",
           };
           pending.set(runId, attempt);
@@ -202,9 +220,26 @@
         if (!attempt.completed) {
           try {
             onStatus?.("OPENING AD…");
-            const ad = await ready(),
-              result = await ad.show();
-            if (result?.done !== true || result.error === true) {
+            let result;
+            const providers = window.SkyboundAdProviders;
+            if (providers) {
+              try { result = await providers.show(attempt); }
+              catch(e) {
+                if (attempt.fallbackAvailable && providers.canFallback(e)) {
+                  onStatus?.("FINDING ANOTHER AD…");
+                  if (document.hidden === true || window.Telegram?.WebApp?.isActive === false) throw error("Return to the game before opening an ad.","NOT_ACTIVE");
+                  const next = await api("/v1/fallback",{...attempt,reason:e.code});
+                  if (next.runId !== runId || next.attemptId !== attempt.attemptId || next.kind !== kind || next.provider !== "monetag" || !uuid.test(next.deliveryId || "") || next.zoneId !== "12557120") throw error("Fallback did not match this reward","MISMATCH");
+                  Object.assign(attempt,{provider:next.provider,deliveryId:next.deliveryId,ymid:next.ymid,zoneId:next.zoneId,expiresAt:next.expiresAt,fallbackAvailable:false});
+                  result = await providers.show(attempt);
+                } else throw e;
+              }
+            } else {
+              if (attempt.provider !== "adsgram") throw error("Update the game before using this ad provider.","NOT_CONFIGURED");
+              const ad=await ready(), legacy=await ad.show();
+              result={completed:legacy?.done === true && legacy.error !== true};
+            }
+            if (result?.completed !== true) {
               await api("/v1/cancel", attempt).catch(() => {});
               pending.delete(runId);
               return false;
@@ -212,9 +247,13 @@
             attempt.completed = true;
             remember(attempt);
           } catch (e) {
-            await api("/v1/cancel", attempt).catch(() => {});
-            pending.delete(runId);
-            throw e;
+            if (attempt.provider === "monetag" && e.code === "AD_RESULT_UNCERTAIN") {
+              attempt.completed = true; remember(attempt);
+            } else {
+              await api("/v1/cancel", attempt).catch(() => {});
+              pending.delete(runId);
+              throw e;
+            }
           }
         }
         const grant = await verify(attempt, onStatus);

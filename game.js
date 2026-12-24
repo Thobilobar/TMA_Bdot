@@ -829,8 +829,11 @@
         )
         .join(
           "",
-        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.3.0 · Progress saved on this device.</p>`,
+        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button quiet" data-action="ad-info">ADS & DATA</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.4.0 · Progress saved on this device.</p>`,
     );
+  }
+  function adInfo() {
+    show("ad-info", `<h2 id="modalTitle">Ads & data</h2><p class="subtitle">Ads are optional. Choose a shown reward or keep playing without watching.</p><p class="subtitle">Adsgram and, when enabled, Monetag receive identifiers and device/network information needed to serve ads and check rewards. Cloudflare stores reward records to prevent duplicate gifts.</p><p class="subtitle">Game progress is saved on this device. Ad rewards need Telegram and an internet connection. A delayed verified coin gift can be recovered by reopening the shop.</p><button class="button" data-action="settings">BACK TO SETTINGS</button>`);
   }
   function collection() {
     show(
@@ -864,10 +867,12 @@
     const pending = ads?.pendingShop?.() || (shopState?.activeAttempt?.kind === "shop" && shopState.activeAttempt.clientComplete ? shopState.activeAttempt : null);
     const seconds = shopState ? Math.max(0, Math.ceil((shopState.nextAt - (Date.now() + (shopState.clockOffset || 0))) / 1000)) : 0;
     const wait = seconds ? formatWait(seconds) : "";
+    const dailyLimit = shopState?.dailyLimit || 2;
+    const cooldownLabel = (shopState?.cooldownSeconds || 3600) === 1800 ? "30-minute cooldown" : "one-hour cooldown";
     const title = pending ? "Your gift is waiting" : "Sky gift · +45 coins";
     let detail = !ads?.available() ? "Open in Telegram while online" : !shopState ? "Checking availability…" :
-      shopState.remainingToday === 0 ? `Both gifts claimed · resets in ${wait}` :
-      seconds ? `Next gift in ${wait} · ${shopState.remainingToday}/2 left today` : `${shopState.remainingToday}/2 left today · one-hour cooldown`;
+      shopState.remainingToday === 0 ? `Today’s gifts claimed · resets in ${wait}` :
+      seconds ? `Next gift in ${wait} · ${shopState.remainingToday}/${dailyLimit} left today` : `${shopState.remainingToday}/${dailyLimit} left today · ${cooldownLabel}`;
     if (shopState?.activeAttempt && shopState.activeAttempt.kind !== "shop") detail = "Finish your pending continue reward first";
     if (pending) detail = "View complete · check its confirmation";
     if (shopState?.error) detail = "Couldn’t check. Tap to try again.";
@@ -1117,6 +1122,7 @@
     },
     "continue-ad": adContinue,
     "shop-ad": shopAd,
+    "ad-info": adInfo,
     "ready": beginCountdown,
     "claim-chest": () => {
       if (data.chest >= 40) {
@@ -1795,7 +1801,7 @@
         refreshShop();
       } else if (seconds > 0 && $("giftDetail")) {
         const wait = formatWait(seconds);
-        $("giftDetail").textContent = shopState.remainingToday === 0 ? `Both gifts claimed · resets in ${wait}` : `Next gift in ${wait} · ${shopState.remainingToday}/2 left today`;
+        $("giftDetail").textContent = shopState.remainingToday === 0 ? `Today’s gifts claimed · resets in ${wait}` : `Next gift in ${wait} · ${shopState.remainingToday}/${dailyLimit} left today`;
       }
     }
     if (!document.hidden) {
