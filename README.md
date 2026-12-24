@@ -1,4 +1,4 @@
-# Bouncing Dot: Skybound — 4.0.1
+# Bouncing Dot: Skybound — 4.1.1
 
 A complete new visual game built for Telegram Mini Apps and GitHub Pages. No install step, framework, build process, server, or paid engine is required. The playable engine uses Canvas, with original generated environment/chest artwork, original vector icons and portal artwork, locally bundled Nunito fonts, procedural animation and sound effects, and an original generated instrumental loop.
 
@@ -40,13 +40,15 @@ Every 40 catches fills a Sky Chest containing 50 coins and one shield. Extra cat
 
 Results settle through an incremental reward ledger. Continuing a run cannot duplicate catches, coins, chest progress, or the run count. A finished run can continue only once, using either coins or a completed optional rewarded ad. Time Attack continues with at least 15 seconds; other modes continue with one heart.
 
-## Adsgram
+## Adsgram with Cloudflare confirmation
 
-**Reward block 67445** remains configured in `adsgram.js`. Its SDK loads after play begins, only online inside Telegram. It is never part of the home screen startup download. The ad button appears at game over and explicitly names its reward: +1 life and the current run retained. Completion is checked; skips, errors, failed connections and repeated taps cannot grant the reward. An SDK download timeout returns control to the result screen.
+This release requires the backend supplied in the sibling `cloudflare-rewards` folder. Follow its README first, then publish this game. `reward-config.js` contains only the public Worker origin. With an empty origin, the ad option is unavailable; normal gameplay remains available.
 
-The block must be a **Reward** block on a Telegram Mini-app platform and must be active in the publisher dashboard: https://partner.adsgram.ai/units/67445/ . If it says moderation, submit with **Start** and wait for approval. Verify the GitHub Pages URL, Telegram direct link and Bot ID. Code cannot activate a dashboard block. Keep the result placement available for moderation. Ad network activation and real ad completion must be checked in Telegram after deployment.
+Reward block **67445** remains configured. The server validates Telegram identities using the production public key and Bot ID **9229786292**; your bot token is not required. An ad opens only after the server has created a pending attempt. A completed SDK result then needs the protected Adsgram server callback before the game grants its once-per-run continue.
 
-Everything earned here is a local, nontransferable game perk. Progress is stored on the device and is not a server-verified economy. Do not connect real prizes or financial rewards to it.
+A delayed callback leaves **CHECK REWARD · CONTINUE** in the result. It checks the same completed attempt without showing another ad or charging coins. Leave the game open while checking. Failures never fall back to trusting the browser's result alone.
+
+The default server limits are 20 ad continues per UTC day and 90 seconds between attempts. They do not limit normal play or coin continues. The Cloudflare/Adsgram README explains the exact callback URL setup and the provider's lack of a per-ad event ID. This feature confirms the ad callback; it does not turn local coins and scores into an authoritative online economy.
 
 ## Offline and startup
 

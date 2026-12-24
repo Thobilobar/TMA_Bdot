@@ -1,3 +1,10 @@
+# Skybound 4.1.1
+
+- Optional ad continues now require Cloudflare confirmation in addition to SDK completion.
+- Reward retries check the same attempt without another ad.
+- Telegram public-key validation uses Bot ID 9229786292 without a bot token.
+- Backend setup must finish before publishing the configured game.
+
 # Skybound 4.0.1
 
 - Tap any portal gem to send that color to the active gate in one move.

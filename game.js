@@ -763,7 +763,7 @@
         )
         .join(
           "",
-        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.0.1 · Progress saved on this device.</p>`,
+        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.1.1 · Progress saved on this device.</p>`,
     );
   }
   function collection() {
@@ -893,19 +893,32 @@
   async function adContinue(button) {
     if (adPending || !run || run.continued) return;
     const original = run;
+    original.rewardRunId ||= window.crypto?.randomUUID?.();
     adPending = true;
     musicSync();
     button.disabled = true;
     button.textContent = "Opening ad…";
     try {
-      const success = await window.BouncingDotAds.showRewarded();
+      const success = await window.BouncingDotAds.showRewarded({
+        runId: original.rewardRunId,
+        onStatus: (text) => {
+          button.textContent = text;
+        },
+      });
       if (success && run === original) resumeRun();
-    } catch (_) {
-      toast("Ad unavailable. Your coins are safe.");
+    } catch (error) {
+      toast(error?.message || "Reward unavailable. Your coins are safe.");
     } finally {
       adPending = false;
       musicSync();
-      if (run === original && run.phase === "finished") result();
+      if (run === original && run.phase === "finished") {
+        result();
+        const retry = $("modalBody").querySelector(
+          '[data-action="continue-ad"]',
+        );
+        if (retry && window.BouncingDotAds.hasPending?.(original.rewardRunId))
+          retry.textContent = "CHECK REWARD · CONTINUE";
+      }
     }
   }
   const actions = {

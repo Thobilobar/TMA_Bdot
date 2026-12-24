@@ -1,65 +1,177 @@
-/* Optional rewarded continue. The publisher must activate Reward block 67445.
-   No SDK download on the home screen. No rewards for skips or failures. */
+/* Adsgram 67445: completion plus a server callback is required to continue.
+   There is deliberately no client-only fallback when the server is unavailable. */
 (() => {
   "use strict";
-  const blockId = "67445";
-  let controller = null,
-    loading = null,
+  const blockId = "67445",
+    base = String(window.SkyboundRewardConfig?.apiBase || "").replace(
+      /\/$/,
+      "",
+    );
+  let controller,
+    loading,
     showing = false;
+  const pending = new Map();
   const available = () =>
-    navigator.onLine !== false && !!window.Telegram?.WebApp?.initData;
+    /^https:\/\//.test(base) &&
+    navigator.onLine !== false &&
+    !!window.Telegram?.WebApp?.initData;
+  const error = (message, code) => Object.assign(new Error(message), { code });
+  async function api(path, input) {
+    const timeout = new AbortController(),
+      timer = setTimeout(() => timeout.abort(), 10000);
+    try {
+      const res = await fetch(base + path, {
+        method: "POST",
+        mode: "cors",
+        credentials: "omit",
+        cache: "no-store",
+        signal: timeout.signal,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "tma " + window.Telegram.WebApp.initData,
+        },
+        body: JSON.stringify(input),
+      });
+      let body;
+      try {
+        body = await res.json();
+      } catch (_) {
+        throw error("Reward service is unavailable. Try again.", "UNAVAILABLE");
+      }
+      if (!res.ok)
+        throw error(
+          body.error || "Reward verification failed",
+          body.code || "UNAVAILABLE",
+        );
+      return body;
+    } catch (e) {
+      if (e.name === "AbortError")
+        throw error("Reward connection timed out. Try again.", "UNAVAILABLE");
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   function ready() {
-    if (!available()) return Promise.resolve(null);
     if (controller) return Promise.resolve(controller);
     if (loading) return loading;
     loading = new Promise((resolve, reject) => {
-      const initialize = () => {
+      const init = () => {
         try {
           controller = window.Adsgram.init({ blockId });
           resolve(controller);
-        } catch (error) {
-          reject(error);
+        } catch (e) {
+          reject(e);
         }
       };
       if (window.Adsgram) {
-        initialize();
+        init();
         return;
       }
-      const script = document.createElement("script");
-      script.src = "https://sad.adsgram.ai/js/sad.min.js";
-      script.async = true;
+      const s = document.createElement("script");
+      s.src = "https://sad.adsgram.ai/js/sad.min.js";
+      s.async = true;
       const timer = setTimeout(() => {
-        script.onload = script.onerror = null;
-        script.remove();
-        reject(new Error("Ad connection timed out"));
+        s.onload = s.onerror = null;
+        s.remove();
+        reject(error("Ad connection timed out", "AD_UNAVAILABLE"));
       }, 12000);
-      script.onload = () => {
+      s.onload = () => {
         clearTimeout(timer);
-        initialize();
+        init();
       };
-      script.onerror = () => {
+      s.onerror = () => {
         clearTimeout(timer);
-        script.remove();
-        reject(new Error("Ad service unavailable"));
+        s.remove();
+        reject(error("Ad service unavailable", "AD_UNAVAILABLE"));
       };
-      document.head.appendChild(script);
-    }).catch((error) => {
+      document.head.appendChild(s);
+    }).catch((e) => {
       loading = null;
-      throw error;
+      throw e;
     });
     return loading;
   }
+  async function verify(attempt, onStatus) {
+    onStatus?.("VERIFYING REWARD…");
+    await api("/v1/complete", attempt);
+    const deadline = Date.now() + 25000;
+    let delay = 1200;
+    while (true) {
+      const state = await api("/v1/consume", attempt);
+      if (
+        state.runId !== attempt.runId ||
+        state.attemptId !== attempt.attemptId
+      )
+        throw error("Reward response did not match this run", "MISMATCH");
+      if (state.granted && state.grantId === attempt.attemptId) {
+        pending.delete(attempt.runId);
+        return true;
+      }
+      if (["expired", "cancelled"].includes(state.status))
+        throw error(
+          "This reward attempt has expired. Start a new run.",
+          "ATTEMPT_ENDED",
+        );
+      if (Date.now() + delay > deadline)
+        throw error(
+          "Confirmation is delayed. Tap CHECK REWARD to try again.",
+          "VERIFICATION_PENDING",
+        );
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      delay = Math.min(5000, delay * 1.5);
+    }
+  }
   window.BouncingDotAds = Object.freeze({
     available,
-    prepare: () => ready().catch(() => null),
-    async showRewarded() {
-      if (!available() || showing) return false;
+    hasPending: (runId) => !!pending.get(runId)?.completed,
+    prepare: () =>
+      available() ? ready().catch(() => null) : Promise.resolve(null),
+    async showRewarded({ runId, onStatus } = {}) {
+      if (showing) return false;
+      if (!available())
+        throw error(
+          "Reward server is not configured or Telegram is offline.",
+          "NOT_CONFIGURED",
+        );
+      if (!runId)
+        throw error(
+          "Close and reopen the game to enable verified rewards.",
+          "INVALID_RUN",
+        );
       showing = true;
       try {
-        const ad = await ready();
-        if (!ad) return false;
-        const result = await ad.show();
-        return result?.done === true && result?.error !== true;
+        let attempt = pending.get(runId);
+        if (!attempt) {
+          onStatus?.("PREPARING REWARD…");
+          const state = await api("/v1/attempts", { runId });
+          if (!["pending", "confirmed", "consumed"].includes(state.status))
+            throw error("Reward attempt has ended", "ATTEMPT_ENDED");
+          attempt = {
+            runId,
+            attemptId: state.attemptId,
+            completed: state.clientComplete || state.status === "consumed",
+          };
+          pending.set(runId, attempt);
+        }
+        if (!attempt.completed) {
+          try {
+            onStatus?.("OPENING AD…");
+            const ad = await ready(),
+              result = await ad.show();
+            if (!result?.done || result.error) {
+              await api("/v1/cancel", attempt).catch(() => {});
+              pending.delete(runId);
+              return false;
+            }
+            attempt.completed = true;
+          } catch (e) {
+            await api("/v1/cancel", attempt).catch(() => {});
+            pending.delete(runId);
+            throw e;
+          }
+        }
+        return await verify(attempt, onStatus);
       } finally {
         showing = false;
       }

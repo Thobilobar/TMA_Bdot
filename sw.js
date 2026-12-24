@@ -1,11 +1,12 @@
 /* Bump this release name whenever publishing changed files. */
-const CACHE = "bouncing-dot-skybound-4.0.1";
+const CACHE = "bouncing-dot-skybound-4.1.1";
 const FILES = [
   "./",
   "./index.html",
   "./style.css",
   "./game.js",
   "./adsgram.js",
+  "./reward-config.js",
   "./manifest.webmanifest",
   "./assets/icon.svg",
   "./assets/icons.svg",
