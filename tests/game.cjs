@@ -111,6 +111,7 @@ for (let i = 0; i < 3; i++) h.click({ action: "right" });
 h.step(2.2);
 assert(!h.snap().tutorial, "lesson hands off to actual mode");
 function match(h) {
+  if (h.snap().phase === "ready") { h.click({action:"ready"}); h.step(3.35); }
   const s = h.snap(),
     turns = (s.target - s.color + 6) % 6;
   for (let i = 0; i < turns; i++) h.click({ action: "right" });
@@ -133,6 +134,9 @@ assert.equal(h.snap().level, 2);
 h.click({ action: "pause" });
 assert.equal(h.snap().phase, "paused");
 h.click({ action: "close" });
+assert.equal(h.snap().phase, "ready");
+h.click({ action: "ready" });
+h.step(3.4);
 assert.equal(h.snap().phase, "playing");
 h.click({ action: "end-run" });
 h.click({ action: "home" });
@@ -214,7 +218,7 @@ console.log("Daily Flight uses the same seeded color sequence");
 const storm = harness({ tutorial: true, level: 5 });
 storm.click({ action: "play" });
 assert.equal(storm.snap().lives, 2);
-assert(storm.snap().duration < 1.4);
+assert(storm.snap().duration >= 1.25, "storm preserves a human reaction window");
 const switching = harness({ tutorial: true, level: 4 });
 switching.click({ action: "play" });
 match(switching);
@@ -234,6 +238,16 @@ console.log("Campaign storm and switch islands change the actual rules");
   a.window.BouncingDotAds.showRewarded = async () => true;
   a.click({ action: "continue-ad" });
   await new Promise((r) => setImmediate(r));
+  assert.equal(a.snap().phase, "ready");
+  const progress = a.snap().orbProgress;
+  a.step(20);
+  assert.equal(a.snap().phase, "ready", "ad return waits indefinitely for readiness");
+  assert.equal(a.snap().orbProgress, progress, "orb stays frozen before readiness");
+  a.click({ action: "ready" });
+  a.step(2.5);
+  assert.equal(a.snap().phase, "countdown");
+  assert.equal(a.snap().orbProgress, progress, "orb stays frozen throughout countdown");
+  a.step(0.6);
   assert.equal(a.snap().phase, "playing");
   assert(a.snap().continued);
   assert.equal(a.snap().coins, 0);
@@ -367,3 +381,32 @@ tapGem(lessonTap, 3);
 lessonTap.step(2.1);
 assert(!lessonTap.snap().tutorial, "direct tapping completes the walkthrough");
 console.log("Walkthrough can be completed using direct gem taps");
+
+const wideTouch = harness({tutorial:true});
+wideTouch.click({action:"play"});
+for (let color=0;color<6;color++) {
+  const g=wideTouch.snap().portal;
+  const a=-Math.PI/2+color*Math.PI/3+wideTouch.snap().angle;
+  const p={pointerId:8,button:0,isPrimary:true,clientX:g.x+Math.cos(a)*g.r*1.4,clientY:g.y+Math.sin(a)*g.r*1.4};
+  wideTouch.elems.gameCanvas.listeners.pointerdown(p);
+  wideTouch.elems.gameCanvas.listeners.pointerup(p);
+  assert.equal(wideTouch.snap().target,color,"touch beyond the narrow gem selects its sector");
+  wideTouch.step(.35);
+}
+console.log("Expanded touch sectors select all six colors beyond the ring");
+const marathon=harness({tutorial:true});
+marathon.click({mode:"1"});marathon.click({action:"play"});
+const phrases=new Set();
+for(let i=0;i<180;i++){
+  phrases.add(marathon.snap().phrase);
+  assert(marathon.snap().duration>=1.25,"endless speed never drops below its playable floor");
+  const forecast=marathon.snap().nextColor;
+  match(marathon);
+  assert.equal(marathon.snap().color,forecast,"preview is the actual next orb color");
+}
+assert.equal(phrases.size,4);
+console.log("180 catches retain reaction time, four phrases and accurate color previews");
+const beyond=harness({tutorial:true,level:10005});
+beyond.click({action:"play"});assert.equal(beyond.snap().level,10005);
+assert(beyond.snap().duration>=1.25);
+console.log("Journey progression has no 999-island cap");

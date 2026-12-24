@@ -1,3 +1,13 @@
+# Skybound 4.2.0
+
+- Expanded touch sectors: tap any visible colored side across the arena for a smooth shortest turn; neutral center taps do nothing. Explicit buttons/swipes remain manual steps.
+- Bounded speed and four changing flight patterns, accurate next-color preview, gate-change preparation, treasure chains, heart recovery and gentler post-miss sequences. Golden dots no longer disguise their matching color.
+- Safe continues: player readiness, a 3-2-1 countdown, a slower comeback dot and a one-miss cloud shield. Resume from a pause is also safe.
+- Rebalanced home spacing and a clearer mode/play/chest hierarchy.
+- Shop sky gifts: 45 verified coins, once per hour, twice per UTC day. Server-enforced purpose binding, limits and cumulative recovery checkpoint; no reward for skips.
+- Full-page procedural journey with scroll-triggered generation, a bounded 40-row window and no 999-island progression cap.
+- Offline cache release 4.2.0; existing progress migrates in place.
+
 # Skybound 4.1.1
 
 - Optional ad continues now require Cloudflare confirmation in addition to SDK completion.

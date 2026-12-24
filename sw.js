@@ -1,5 +1,5 @@
 /* Bump this release name whenever publishing changed files. */
-const CACHE = "bouncing-dot-skybound-4.1.1";
+const CACHE = "bouncing-dot-skybound-4.2.0";
 const FILES = [
   "./",
   "./index.html",

@@ -17,4 +17,4 @@
 <symbol id="bolt" viewBox="0 0 64 64"><path d="M34 3 12 36h17l-4 25 28-38H36l8-20z" fill="url(#gold)" stroke="#fff2b0" stroke-width="3"/></symbol>
 <symbol id="shield" viewBox="0 0 64 64"><path d="M8 12 32 4l24 8v21q-2 17-24 27C10 50 8 40 8 33z" fill="url(#blue)" stroke="#fff0c1" stroke-width="4"/><path d="M32 12v39M16 20l32 18m0-18L16 38" stroke="#b5edff" stroke-width="3"/></symbol>
 <symbol id="gift" viewBox="0 0 64 64"><path d="M10 28h44v30H10z" fill="#bd82dc" stroke="#7a509d" stroke-width="3"/><path d="M5 20h54v14H5z" fill="#d3a3ee" stroke="#7a509d" stroke-width="3"/><path d="M28 20h9v38h-9z" fill="#ffe17e"/><path d="M32 20C0 21 10-4 25 9l7 11c32 1 22-24 7-11z" fill="#ffdd72" stroke="#d79d42" stroke-width="3"/></symbol>
-</svg>
+<symbol id="lock" viewBox="0 0 64 64"><path d="M20 28V19a12 12 0 0 1 24 0v9" fill="none" stroke="#f4fbff" stroke-width="7" stroke-linecap="round"/><rect x="13" y="25" width="38" height="31" rx="9" fill="#e4f3f4"/><circle cx="32" cy="39" r="4" fill="#7b9db6"/><path d="M32 39v8" stroke="#7b9db6" stroke-width="4" stroke-linecap="round"/></symbol></svg>

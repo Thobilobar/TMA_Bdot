@@ -11,6 +11,18 @@
     loading,
     showing = false;
   const pending = new Map();
+  const SHOP_KEY = "skybound-shop-ad-pending-v1";
+  // Keep only a completed shop view for reconnect/reload recovery. It is still
+  // worthless without a signed identity and a server-confirmed provider callback.
+  try {
+    const saved = JSON.parse(localStorage.getItem(SHOP_KEY) || "null");
+    if (saved?.kind === "shop" && saved.completed && Date.now() - saved.savedAt < 600000)
+      pending.set(saved.runId, saved);
+  } catch (_) {}
+  function remember(attempt) {
+    if (attempt.kind !== "shop") return;
+    try { localStorage.setItem(SHOP_KEY, JSON.stringify({ ...attempt, savedAt: Date.now() })); } catch (_) {}
+  }
   const available = () =>
     /^https:\/\//.test(base) &&
     navigator.onLine !== false &&
@@ -106,13 +118,18 @@
         throw error("Reward response did not match this run", "MISMATCH");
       if (state.granted && state.grantId === attempt.attemptId) {
         pending.delete(attempt.runId);
-        return true;
+        if (attempt.kind === "shop") try { localStorage.removeItem(SHOP_KEY); } catch (_) {}
+        return state;
       }
       if (["expired", "cancelled"].includes(state.status))
+      {
+        pending.delete(attempt.runId);
+        if (attempt.kind === "shop") try { localStorage.removeItem(SHOP_KEY); } catch (_) {}
         throw error(
           "This reward attempt has expired. Start a new run.",
           "ATTEMPT_ENDED",
         );
+      }
       if (Date.now() + delay > deadline)
         throw error(
           "Confirmation is delayed. Tap CHECK REWARD to try again.",
@@ -125,9 +142,11 @@
   window.BouncingDotAds = Object.freeze({
     available,
     hasPending: (runId) => !!pending.get(runId)?.completed,
+    pendingShop: () => [...pending.values()].find((a) => a.kind === "shop" && a.completed && (!a.expiresAt || a.expiresAt > Date.now())) || null,
+    shopStatus: () => available() ? api("/v1/shop", {}) : Promise.reject(error("Open the game in Telegram while online to claim a sky gift.", "NOT_CONFIGURED")),
     prepare: () =>
       available() ? ready().catch(() => null) : Promise.resolve(null),
-    async showRewarded({ runId, onStatus } = {}) {
+    async showRewarded({ runId, onStatus, kind = "continue", returnGrant = false } = {}) {
       if (showing) return false;
       if (!available())
         throw error(
@@ -142,14 +161,17 @@
       showing = true;
       try {
         let attempt = pending.get(runId);
+        if (attempt && attempt.kind !== kind) throw error("Reward kind mismatch", "MISMATCH");
         if (!attempt) {
           onStatus?.("PREPARING REWARD…");
-          const state = await api("/v1/attempts", { runId });
+          const state = await api("/v1/attempts", { runId, kind });
           if (!["pending", "confirmed", "consumed"].includes(state.status))
             throw error("Reward attempt has ended", "ATTEMPT_ENDED");
           attempt = {
             runId,
+            kind,
             attemptId: state.attemptId,
+            expiresAt: state.expiresAt,
             completed: state.clientComplete || state.status === "consumed",
           };
           pending.set(runId, attempt);
@@ -165,13 +187,15 @@
               return false;
             }
             attempt.completed = true;
+            remember(attempt);
           } catch (e) {
             await api("/v1/cancel", attempt).catch(() => {});
             pending.delete(runId);
             throw e;
           }
         }
-        return await verify(attempt, onStatus);
+        const grant = await verify(attempt, onStatus);
+        return returnGrant ? grant : true;
       } finally {
         showing = false;
       }

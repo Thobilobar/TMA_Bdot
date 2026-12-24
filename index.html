@@ -126,6 +126,7 @@
             aria-label="Match the incoming orb with the portal color"
             role="img"
           ></canvas>
+          <div id="flightReadout" class="flight-readout"><b id="flightPhrase">FLOW</b><span>NEXT <i id="nextOrb"></i></span></div>
           <div id="eventText" class="event-text"></div>
           <div id="coach" class="coach hidden">
             <span id="coachCount">1 / 2</span
@@ -134,6 +135,9 @@
             <button data-action="skip-tutorial">Skip lesson</button>
           </div>
           <div id="comboBadge" class="combo-badge hidden">×2 COMBO</div>
+          <div id="resumeOverlay" class="resume-overlay hidden">
+            <div class="resume-card"><b id="resumeTitle">Your run is safe</b><strong id="resumeCount"></strong><p id="resumeHint">Take your time. Tap when you’re ready.</p><button id="resumeButton" class="button" data-action="ready">I’M READY ▶</button></div>
+          </div>
         </div>
         <div class="controls">
           <button data-action="left" aria-label="Turn left">

@@ -1,4 +1,4 @@
-/* Skybound 4.0 — original Canvas arcade engine. No framework or runtime downloads. */
+/* Skybound 4.2 — original Canvas arcade engine. No framework or runtime downloads. */
 (() => {
   "use strict";
   const chestArt = (cls = "") =>
@@ -106,6 +106,7 @@
     motion: true,
     haptics: true,
     labels: false,
+    shopWallets: {},
     stats: { hits: 0, runs: 0, combo: 0 },
     daily: { last: -1, streak: 0 },
     quests: { day: today(), hits: 0, runs: 0, combo: 0, claimed: [] },
@@ -140,10 +141,11 @@
   } catch (_) {}
   for (const k of ["coins", "xp", "chest", "chests", "shield"])
     data[k] = Math.max(0, Math.min(1e8, Number(data[k]) || 0));
-  data.level = Math.max(1, Math.min(999, Math.floor(Number(data.level) || 1)));
+  data.level = Math.max(1, Math.min(Number.MAX_SAFE_INTEGER - 100, Math.floor(Number(data.level) || 1)));
   if (!skins.some((s) => s.id === data.skin)) data.skin = "pip";
   if (!Array.isArray(data.owned)) data.owned = ["pip"];
   if (!Array.isArray(data.trails)) data.trails = ["spark"];
+  if (!data.shopWallets || typeof data.shopWallets !== "object") data.shopWallets = {};
   if (!data.stars || typeof data.stars !== "object") data.stars = {};
   if (!data.bests || typeof data.bests !== "object") data.bests = {};
   if (!Array.isArray(data.quests.claimed)) data.quests.claimed = [];
@@ -178,7 +180,11 @@
     arenaW = 0,
     arenaH = 0,
     scale = 1,
-    adPending = false;
+    adPending = false,
+    shopState = null,
+    shopRequest = 0,
+    journeyState = null,
+    shopClockSecond = -1;
   const scene = $("scene"),
     sc = scene.getContext("2d"),
     canvas = $("gameCanvas"),
@@ -283,8 +289,12 @@
     save();
   }
   function show(type, html) {
-    if (run?.phase === "playing") run.phase = "paused";
+    if (["playing", "ready", "countdown"].includes(run?.phase)) {
+      run.phase = "paused";
+      $("resumeOverlay").classList.add("hidden");
+    }
     modal = type;
+    $("modal").classList.toggle("journey-view", type === "journey");
     $("modalBody").innerHTML = html;
     $("modal").classList.remove("hidden");
     $("modal").querySelector(".close").focus();
@@ -295,7 +305,7 @@
     const previous = modal;
     modal = "";
     if (run?.phase === "paused") {
-      run.phase = "playing";
+      readyRun("Ready to fly?");
       last = performance.now();
     } else if (previous === "result") {
       goHome();
@@ -309,7 +319,9 @@
     $("home").classList.remove("hidden");
     $("play").classList.add("hidden");
     $("modal").classList.add("hidden");
+    $("resumeOverlay").classList.add("hidden");
     modal = "";
+    journeyState = null;
     homeUpdate();
     resize();
   }
@@ -354,6 +366,7 @@
     screen = "play";
     $("home").classList.add("hidden");
     $("play").classList.remove("hidden");
+    $("resumeOverlay").classList.add("hidden");
     const tutorial = !data.tutorial && !skip;
     run = {
       mode,
@@ -374,7 +387,10 @@
       time: 45,
       elapsed: 0,
       spawned: 0,
-      goal: Math.min(38, 7 + level * 2),
+      goal: Math.min(30, 7 + level * 2),
+      relief: 0,
+      goldChain: 0,
+      warmup: 0,
       earned: 0,
       shield: !tutorial && mode !== "zen" && data.shield > 0,
       continued: false,
@@ -426,44 +442,37 @@
     const n = run.spawned++,
       echo = run.nextEcho;
     run.nextEcho = null;
-    const base =
-      run.mode === "blitz"
-        ? 1.05
-        : run.mode === "adventure" && run.level % 5 === 0
-          ? 1.25
-          : run.mode === "zen"
-            ? 2.25
-            : run.mode === "adventure"
-              ? Math.max(1.2, 1.72 - run.level * 0.025)
-              : 1.65;
-    const surge = !run.tutorial && n > 3 && n % 11 >= 7 && n % 11 <= 9;
-    const duration =
-      Math.max(run.mode === "blitz" ? 0.48 : 0.63, base - n * 0.018) *
-      (surge ? 0.77 : 1) *
-      (echo != null ? 0.65 : 1);
-    let color =
-      echo != null
-        ? (echo + 1) % 6
-        : Math.floor(
-            (run.mode === "daily" ? dailyRandom() : Math.random()) * 6,
-          );
+    const random = () => run.mode === "daily" ? dailyRandom() : Math.random();
+    // Six-catch phrases change the task, not the player's reaction-time budget.
+    const phrases = ["FLOW", "GATE HOP", "GOLD RUSH", "ECHO TRAIL"];
+    const offset = run.mode === "adventure" ? (run.level - 1) % 4 : run.mode === "daily" ? dayNumber() % 4 : 0;
+    const phrase = run.mode === "zen" || run.tutorial || n < 3 ? "FLOW" : phrases[(Math.floor(n / 6) + offset) % phrases.length];
+    const oldGate = run.gate;
+    if (n > 0 && !run.tutorial && (run.mode === "switch" ||
+        (run.mode === "adventure" && run.level % 4 === 0) || phrase === "GATE HOP"))
+      run.gate = 1 - run.gate;
+    const pressure = Math.min(1, n / 65);
+    const base = run.mode === "zen" ? 2.3 : run.mode === "blitz" ? 1.42 :
+      run.mode === "adventure" ? Math.max(1.55, 1.95 - Math.log2(run.level + 1) * 0.055) : 1.85;
+    const duration = run.tutorial ? 1.65 : Math.max(run.mode === "blitz" ? 1.05 : 1.25, base - pressure * 0.3) + (run.relief > 0 ? 0.3 : 0);
+    if (run.relief > 0) run.relief--;
+    let color = echo != null ? (echo + 1) % 6 : (run.nextColor ?? Math.floor(random() * 6));
     if (run.tutorial) color = run.tutorialStep === 0 ? 5 : 3;
+    const echoOrb = !run.tutorial && phrase === "ECHO TRAIL" && n % 3 === 0;
+    run.nextColor = echoOrb ? (color + 1) % 6 : (color + 1 + Math.floor(random() * 5)) % 6;
     run.orb = {
-      color,
-      p: run.tutorial && run.tutorialStep === 0 ? 0.32 : 0,
-      duration,
-      prism: !run.tutorial && n > 0 && n % 13 === 0,
-      gold:
-        !run.tutorial &&
-        n > 0 &&
-        (n % 8 === 0 ||
-          (run.mode === "adventure" && run.level % 3 === 0 && n % 3 === 0)),
-      echo: !run.tutorial && n > 0 && n % 7 === 0,
-      reply: echo != null,
+      color, p: run.tutorial && run.tutorialStep === 0 ? 0.32 : 0, duration,
+      prism: !run.tutorial && n > 0 && (n % 24 === 23 || (run.relief > 0 && n % 2 === 0)),
+      gold: !run.tutorial && n > 0 && (phrase === "GOLD RUSH" ||
+        (run.mode === "adventure" && run.level % 3 === 0 && n % 3 === 0)),
+      echo: echoOrb, reply: echo != null,
     };
-    run.surge = surge;
-    if (surge && n % 11 === 7) announce("WIND RUSH!");
-    if (echo != null) announce("ECHO CATCH!");
+    run.phrase = phrase;
+    run.surge = phrase === "GOLD RUSH";
+    run.warmup = run.tutorial ? 0 : oldGate !== run.gate ? 0.42 : n === 0 ? 0.45 : 0.12;
+    if (!run.tutorial && n > 0 && n % 6 === 0) announce(phrase + "!");
+    else if (oldGate !== run.gate) announce(run.gate ? "BOTTOM GATE" : "TOP GATE");
+    if (echo != null) announce("ECHO · FOLLOW THE COLORS");
     hud();
   }
   function hud() {
@@ -505,6 +514,10 @@
       : r.gate
         ? "TAP A GEM<br>TO BOTTOM"
         : "TAP A GEM<br>TO TOP";
+    $("flightPhrase").textContent = r.tutorial ? "TAP A COLORED SIDE" : r.phrase || "FLOW";
+    $("nextOrb").style.background = palette[r.nextColor ?? 0];
+    $("nextOrb").setAttribute?.("aria-label", "Next color " + (r.nextColor + 1));
+    $("flightReadout").classList.toggle("hidden", r.tutorial);
     $("coach").classList.toggle("hidden", !r.tutorial);
     if (r.tutorial) {
       $("coachCount").textContent = `${r.tutorialStep + 1} / 2`;
@@ -517,7 +530,7 @@
     }
   }
   function turn(dir) {
-    if (!run || run.phase !== "playing" || modal) return;
+    if (!run || !["playing", "ready", "countdown"].includes(run.phase) || modal) return;
     run.autoTurn = null;
     run.rotation += dir;
     run.lastTurn = run.elapsed;
@@ -526,27 +539,22 @@
   }
   // Hit-test the gems where they are being drawn, including during a turn.
   function gemAt(clientX, clientY) {
-    if (!run || run.phase !== "playing" || modal) return null;
+    if (!run || !["playing", "ready", "countdown"].includes(run.phase) || modal) return null;
     const box = canvas.getBoundingClientRect();
     if (!box.width || !box.height) return null;
     const x = ((clientX - box.left) * arenaW) / box.width;
     const y = ((clientY - box.top) * arenaH) / box.height;
     const g = geometry(),
       distance = Math.hypot(x - g.x, y - g.y),
-      ringRadius = g.r * 0.91;
-    const padding = Math.max(20, g.r * 0.25);
-    if (
-      distance < Math.max(g.r * 0.48, ringRadius - padding) ||
-      distance > ringRadius + padding
-    )
-      return null;
+      neutralRadius = g.r * 0.2;
+    if (distance < Math.max(14, neutralRadius)) return null;
     const sector = Math.round(
       (Math.atan2(y - g.y, x - g.x) + Math.PI / 2 - run.angle) / (Math.PI / 3),
     );
     return ((sector % 6) + 6) % 6;
   }
   function selectGem(color) {
-    if (!run || run.phase !== "playing" || modal || color == null) return;
+    if (!run || !["playing", "ready", "countdown"].includes(run.phase) || modal || color == null) return;
     const step = Math.PI / 3,
       base = 3 * run.gate - color;
     // Pick the equivalent orientation nearest the visible ring, rather than a
@@ -640,10 +648,15 @@
       sound(520 + Math.min(500, r.combo * 35), 0.1);
       haptic();
       if (r.fever > 0 && r.combo % 8 !== 0) r.fever--;
-      if (o.gold) announce("+7 GOLDEN CATCH!");
+      if (o.gold) {
+        r.goldChain++;
+        if (r.goldChain % 3 === 0) { r.earned += 12; announce("TREASURE CHAIN · +12"); }
+        else announce("+7 GOLDEN CATCH!");
+      } else r.goldChain = 0;
+      if (r.combo % 12 === 0 && r.lives < 3 && !["blitz", "rush", "zen"].includes(r.mode)) {
+        r.lives++; announce("HEART RESTORED!");
+      }
       if (o.echo) r.nextEcho = o.color;
-      if (r.mode === "switch" || (r.mode === "adventure" && r.level % 4 === 0))
-        r.gate = r.gate ? 0 : 1;
       if (r.mode === "rush") r.time = Math.min(50, r.time + 0.6);
       if (r.mode === "adventure" && r.hits >= r.goal) {
         finish(true);
@@ -653,6 +666,8 @@
       r.combo = 0;
       r.fever = 0;
       r.misses++;
+      r.relief = 3;
+      r.goldChain = 0;
       r.shake = 0.24;
       burst("#ffffff", 12);
       sound(150, 0.15);
@@ -707,7 +722,7 @@
     if (win && run.mode === "adventure") {
       const old = data.stars[run.level] || 0;
       data.stars[run.level] = Math.max(old, run.stars);
-      if (!old) run.earned += 20 + run.level * 3;
+      if (!old) run.earned += 20 + Math.min(90, Math.floor(Math.log2(run.level + 1) * 8));
       data.level = Math.max(data.level, run.level + 1);
     }
     settle();
@@ -725,8 +740,10 @@
     const r = run;
     if (!r || r.phase !== "finished" || r.continued) return;
     r.continued = true;
-    r.phase = "playing";
+    r.phase = "ready";
     r.lives = 1;
+    r.shield = true;
+    r.relief = 3;
     r.time = Math.max(15, r.time);
     r.combo = 0;
     r.settled = false;
@@ -735,11 +752,32 @@
     spawn();
     hud();
     last = performance.now();
-    announce("BACK IN THE SKY!");
+    r.orb.duration = Math.max(2, r.orb.duration);
+    readyRun("Your run is safe");
+  }
+  function readyRun(title = "Ready to fly?") {
+    if (!run) return;
+    run.phase = "ready";
+    $("resumeTitle").textContent = title;
+    $("resumeCount").textContent = "";
+    $("resumeButton").classList.remove("hidden");
+    $("resumeHint").textContent = "Take your time. Tap when you’re ready.";
+    $("resumeOverlay").classList.remove("hidden");
+  }
+  function beginCountdown() {
+    if (!run || run.phase !== "ready" || adPending) return;
+    run.phase = "countdown";
+    run.countdown = 3;
+    $("resumeButton").classList.add("hidden");
+    $("resumeTitle").textContent = "Get ready";
+    $("resumeHint").textContent = "Your dot waits until GO.";
+    $("resumeCount").textContent = "3";
+    last = performance.now();
   }
 
   function pause() {
-    if (!run || run.phase !== "playing") return;
+    if (!run || !["playing", "ready", "countdown"].includes(run.phase)) return;
+    $("resumeOverlay").classList.add("hidden");
     run.phase = "paused";
     show(
       "pause",
@@ -763,7 +801,7 @@
         )
         .join(
           "",
-        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.1.1 · Progress saved on this device.</p>`,
+        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.2.0 · Progress saved on this device.</p>`,
     );
   }
   function collection() {
@@ -772,7 +810,7 @@
       `<div class="eyebrow">LITTLE DOTS, BIG PERSONALITY</div><h2 id="modalTitle">Your sky crew</h2><p class="subtitle">Unlock a friend. Make every flight yours.</p><div class="grid">${skins.map((s) => `<button class="item-card ${data.skin === s.id ? "selected" : ""}" data-skin="${s.id}"><div class="orb-preview" style="--orb:${s.color};--orb-dark:${s.dark}"></div><b>${s.name}</b><small>${data.owned.includes(s.id) ? (data.skin === s.id ? "✓ Flying with you" : "Tap to equip") : `${s.cost} coins`}</small></button>`).join("")}</div><button class="button" data-action="close">LET’S FLY</button>`,
     );
   }
-  function shop() {
+  function shop(refresh = true) {
     show(
       "shop",
       `<div class="eyebrow">${data.coins} COINS TO MAKE YOURS</div><h2 id="modalTitle">Cloud market</h2><div class="grid"><button class="item-card" data-buy="shield">${icon("shield")}<b>Cloud shield</b><small>Save one miss next run<br>35 coins · Owned ${data.shield}</small></button><button class="item-card" data-action="collection">${icon("orb")}<b>Meet the crew</b><small>Six collectible friends<br>From 90 coins</small></button>${[
@@ -785,8 +823,71 @@
         )
         .join(
           "",
-        )}</div><button class="button purple" data-action="daily">${icon("gift")} DAILY GIFT</button><button class="button" data-action="close">DONE</button>`,
+        )}</div>${shopGiftHTML()}<button class="button quiet" data-action="daily">${icon("gift")} DAILY GIFT</button><button class="button" data-action="close">DONE</button>`,
     );
+    if (refresh) refreshShop();
+  }
+  function formatWait(seconds) {
+    const minutes = Math.max(0, Math.ceil(seconds / 60));
+    return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  }
+  function shopGiftHTML() {
+    const ads = window.BouncingDotAds;
+    const pending = ads?.pendingShop?.() || (shopState?.activeAttempt?.kind === "shop" && shopState.activeAttempt.clientComplete ? shopState.activeAttempt : null);
+    const seconds = shopState ? Math.max(0, Math.ceil((shopState.nextAt - (Date.now() + (shopState.clockOffset || 0))) / 1000)) : 0;
+    const wait = seconds ? formatWait(seconds) : "";
+    const title = pending ? "Your gift is waiting" : "Sky gift · +45 coins";
+    let detail = !ads?.available() ? "Open in Telegram while online" : !shopState ? "Checking availability…" :
+      shopState.remainingToday === 0 ? `Both gifts claimed · resets in ${wait}` :
+      seconds ? `Next gift in ${wait} · ${shopState.remainingToday}/2 left today` : `${shopState.remainingToday}/2 left today · one-hour cooldown`;
+    if (shopState?.activeAttempt && shopState.activeAttempt.kind !== "shop") detail = "Finish your pending continue reward first";
+    if (pending) detail = "View complete · check its confirmation";
+    if (shopState?.error) detail = "Couldn’t check. Tap to try again.";
+    const enabled = ads?.available() && (pending || shopState?.canWatch || shopState?.error);
+    return `<section class="sky-gift">${icon("gift")}<div><b>${title}</b><small id="giftDetail">${detail}</small></div><button class="gift-watch" data-action="shop-ad" ${!enabled || adPending ? "disabled" : ""}>${pending ? "CHECK" : shopState?.error ? "RETRY" : "▶ +45"}</button></section><p class="gift-note">Coins buy orbs, trails, shields and continues. Daily reset: 00:00 UTC.</p>`;
+  }
+  function syncShopWallet(state) {
+    if (!state?.walletOwner || !Number.isSafeInteger(state.totalShopCoins) || state.totalShopCoins < 0) return;
+    const old = Math.max(0, Number(data.shopWallets[state.walletOwner]) || 0);
+    const delta = Math.max(0, state.totalShopCoins - old);
+    if (delta) {
+      // Persist the cumulative checkpoint with the coins in one localStorage write.
+      data.shopWallets[state.walletOwner] = state.totalShopCoins;
+      rewardCoins(delta);
+      toast(`+${delta} coins · your sky gift!`);
+    }
+  }
+  async function refreshShop() {
+    const request = ++shopRequest;
+    if (!window.BouncingDotAds?.available()) return;
+    try {
+      const state = await window.BouncingDotAds.shopStatus();
+      if (request !== shopRequest) return;
+      syncShopWallet(state);
+      shopState = { ...state, clockOffset: state.serverNow - Date.now() };
+    } catch (_) {
+      if (request !== shopRequest) return;
+      shopState = { error: true };
+    }
+    if (modal === "shop" && !adPending) shop(false);
+  }
+  async function shopAd(button) {
+    if (adPending) return;
+    if (shopState?.error) { shopState = null; shop(false); await refreshShop(); return; }
+    let pending = window.BouncingDotAds?.pendingShop?.() ||
+      (shopState?.activeAttempt?.kind === "shop" && shopState.activeAttempt.clientComplete ? shopState.activeAttempt : null);
+    if (!pending && !shopState?.canWatch) { await refreshShop(); return; }
+    const runId = pending?.runId || window.crypto?.randomUUID?.();
+    if (!runId) { toast("Close and reopen the app to enable rewards."); return; }
+    adPending = true;
+    button.disabled = true;
+    musicSync();
+    try {
+      const grant = await window.BouncingDotAds.showRewarded({ kind: "shop", runId, returnGrant: true, onStatus: (text) => button.textContent = text });
+      if (grant) syncShopWallet(grant);
+      else toast("View not completed. Your gift slot was not used.");
+    } catch (e) { toast(e?.message || "Gift unavailable. Try again."); }
+    finally { adPending = false; musicSync(); await refreshShop(); }
   }
   function questDefs() {
     return [
@@ -848,29 +949,44 @@
       `${chestArt("big-art")}<h2 id="modalTitle">Sky chest</h2><p class="subtitle">Every catch fills it. Every chest holds 50 coins<br>and a cloud shield. Keep what you earn.</p><div class="reward-display">${Math.min(data.chest, 40)} / 40</div><span class="meter"><i style="width:${Math.min(100, (data.chest / 40) * 100)}%"></i></span><button class="button" data-action="claim-chest" ${data.chest < 40 ? "disabled" : ""}>${data.chest >= 40 ? "OPEN YOUR CHEST" : "KEEP CATCHING"}</button><button class="button quiet" data-action="close">BACK</button>`,
     );
   }
-  function journey(page = Math.floor((data.level - 1) / 8) * 8) {
-    if (typeof page !== "number") page = Math.floor((data.level - 1) / 8) * 8;
-    const positions = [
-      [23, 13],
-      [65, 20],
-      [77, 41],
-      [36, 43],
-      [20, 65],
-      [63, 66],
-      [77, 87],
-      [35, 89],
-    ];
-    show(
-      "journey",
-      `<div class="eyebrow">${(page / 8) % 2 ? "MOONLIT MEADOWS" : "THE FLOATING ISLES"} · WORLD ${page / 8 + 1}</div><h2 id="modalTitle">Your journey</h2><div class="journey-map ${(page / 8) % 2 ? "night-map" : ""}"><svg class="journey-path" viewBox="0 0 300 320" preserveAspectRatio="none"><path d="M69 42 C110 30 205 37 195 64 S270 120 231 131 S55 106 108 138 S26 190 60 208 S228 180 189 211 S270 260 231 278 S135 300 105 285" fill="none" stroke="#fff9d699" stroke-width="11" stroke-linecap="round"/><path d="M69 42 C110 30 205 37 195 64 S270 120 231 131 S55 106 108 138 S26 190 60 208 S228 180 189 211 S270 260 231 278 S135 300 105 285" fill="none" stroke="#b99a6f" stroke-width="2" stroke-dasharray="3 7"/></svg>${positions
-        .map(([x, y], i) => {
-          const n = page + i + 1;
-          return `<button style="left:${x}%;top:${y}%" class="level-node ${n === data.level ? "current" : ""}" data-level="${n}" aria-label="Level ${n}${n > data.level ? " locked" : ""}" ${n > data.level ? "disabled" : ""}>${n}<small>${"★".repeat(data.stars[n] || 0) || "·"}</small></button>`;
-        })
-        .join(
-          "",
-        )}</div><div class="world-nav"><button data-world="${Math.max(0, page - 8)}" ${page === 0 ? "disabled" : ""}>‹ Previous</button><span>ISLANDS ${page + 1}–${page + 8}</span><button data-world="${page + 8}" ${page + 8 >= data.level ? "disabled" : ""}>Next ›</button></div><p class="subtitle">${islandRule(data.level)} · ${Object.values(data.stars).reduce((a, b) => a + b, 0)} stars collected</p><button class="button" data-action="play-adventure">CONTINUE LEVEL ${data.level}</button><button class="button quiet" data-action="close">BACK</button>`,
-    );
+  function journey() {
+    const first = Math.max(1, data.level - 3);
+    journeyState = { first, last: first + 11, busy: false };
+    show("journey", `<header class="journey-header"><div><span class="eyebrow">THE ENDLESS SKY</span><h2 id="modalTitle">Your journey</h2></div><button data-action="journey" class="journey-current">ISLAND ${data.level}</button></header><div id="journeyScroll" class="journey-scroll" tabindex="0" aria-label="Scrollable island journey"><div id="journeyRows"></div></div><footer class="journey-footer"><span>${islandRule(data.level)} · ${Object.values(data.stars).reduce((a, b) => a + b, 0)} stars</span><button class="button" data-action="play-adventure">PLAY ISLAND ${data.level} →</button></footer>`);
+    renderJourney();
+    const scroll = $("journeyScroll");
+    scroll.scrollTop = Math.max(0, (data.level - first - 1) * 128);
+    scroll.addEventListener("scroll", extendJourney, { passive: true });
+  }
+  function renderJourney() {
+    const { first, last } = journeyState;
+    let html = "";
+    const xAt = (n) => 50 + Math.sin(n * 1.12) * 25;
+    for (let n = first; n <= last; n++) {
+      const x = xAt(n), next = xAt(n + 1), locked = n > data.level;
+      html += `<div class="journey-step ${Math.floor((n - 1) / 12) % 2 ? "dusk-step" : ""}"><svg viewBox="0 0 100 128" preserveAspectRatio="none" aria-hidden="true"><path d="M${x} 46 C${x} 95 ${next} 85 ${next} 174"/></svg><button style="left:${x}%" class="level-node ${n === data.level ? "current" : ""}" data-level="${n}" ${locked ? "disabled" : ""} aria-label="Island ${n}${locked ? ", locked" : ""}">${locked ? icon("lock") : n}<small>${n === data.level ? "PLAY" : "★".repeat(data.stars[n] || 0) || "·"}</small></button><span class="island-name" style="${x > 50 ? "left:8%" : "right:8%"}"><b>ISLAND ${n}</b><small>${islandRule(n)}</small></span></div>`;
+    }
+    $("journeyRows").innerHTML = html;
+  }
+  function extendJourney() {
+    if (!journeyState || journeyState.busy || modal !== "journey") return;
+    const el = $("journeyScroll"), state = journeyState;
+    state.busy = true;
+    let shift = 0, changed = false;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 220) {
+      state.last += 8; changed = true;
+      if (state.last - state.first >= 40) { state.first += 8; shift = -1024; }
+    } else if (el.scrollTop < 160 && state.first > 1) {
+      const count = Math.min(8, state.first - 1);
+      state.first -= count; shift = count * 128; changed = true;
+      if (state.last - state.first >= 40) state.last -= 8;
+    }
+    if (changed) {
+      const old = el.scrollTop;
+      renderJourney();
+      el.scrollTop = old + shift;
+    }
+    state.busy = false;
   }
   function rewardCoins(n) {
     data.coins += n;
@@ -972,6 +1088,8 @@
       }
     },
     "continue-ad": adContinue,
+    "shop-ad": shopAd,
+    "ready": beginCountdown,
     "claim-chest": () => {
       if (data.chest >= 40) {
         data.chest -= 40;
@@ -1086,8 +1204,7 @@
         quests();
       }
     }
-    if (b.dataset.world != null) journey(Number(b.dataset.world));
-    if (b.dataset.level) start("adventure", Number(b.dataset.level), true);
+    if (b.dataset.level && Number(b.dataset.level) <= data.level) start("adventure", Number(b.dataset.level), true);
   });
   let pointer = null;
   canvas.addEventListener("pointerdown", (e) => {
@@ -1119,12 +1236,8 @@
       selectGem(p.gem);
       return;
     }
-    turn(
-      e.clientX - canvas.getBoundingClientRect().left <
-        canvas.getBoundingClientRect().width / 2
-        ? -1
-        : 1,
-    );
+    // The center is neutral. Empty side taps never fall back to left/right steps.
+
   });
   canvas.addEventListener("pointercancel", (e) => {
     if (pointer?.id === e.pointerId) pointer = null;
@@ -1163,7 +1276,7 @@
   });
   document.addEventListener("visibilitychange", () => {
     musicSync();
-    if (document.hidden && run?.phase === "playing") pause();
+    if (document.hidden && ["playing", "countdown"].includes(run?.phase)) pause();
     last = performance.now();
   });
   function fit() {
@@ -1187,8 +1300,11 @@
     t.disableVerticalSwipes?.();
     t.onEvent?.("viewportChanged", fit);
     if (run) warm();
+    if (modal === "shop") shop();
   }
   window.addEventListener("telegramready", telegram);
+  window.addEventListener("online", () => { if (modal === "shop") refreshShop(); });
+  window.addEventListener("offline", () => { if (modal === "shop" && !adPending) shop(false); });
   function rounded(c, x, y, w, h, r) {
     c.beginPath();
     c.roundRect(x, y, w, h, r);
@@ -1584,12 +1700,16 @@
         g.x,
         oy,
         or,
-        o.prism ? "#fff6c2" : o.gold ? "#ffe489" : palette[o.color],
-        o.gold ? "#e8a93c" : o.prism ? "#cba4e9" : palette[o.color],
+        o.prism ? "#fff6c2" : palette[o.color],
+        o.prism ? "#cba4e9" : palette[o.color],
         motion,
         !o.prism && !o.gold,
       );
-      if (o.gold || o.prism)
+      if (o.gold) {
+        ctx.strokeStyle = "#ffe48a"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(g.x, oy, or + 5, 0, Math.PI * 2); ctx.stroke();
+      }
+      if (o.prism)
         star(
           ctx,
           g.x,
@@ -1642,16 +1762,37 @@
     const dt = Math.min(0.04, Math.max(0, (now - last) / 1000 || 0));
     last = now;
     clock += dt;
+    if (modal === "shop" && !adPending && shopState && !shopState.error && Math.floor(clock) !== shopClockSecond) {
+      shopClockSecond = Math.floor(clock);
+      const seconds = Math.max(0, Math.ceil((shopState.nextAt - Date.now() - (shopState.clockOffset || 0)) / 1000));
+      if (!shopState.canWatch && !shopState.refreshing && !shopState.activeAttempt && seconds === 0 && shopState.remainingToday > 0) {
+        shopState.refreshing = true;
+        refreshShop();
+      } else if (seconds > 0 && $("giftDetail")) {
+        const wait = formatWait(seconds);
+        $("giftDetail").textContent = shopState.remainingToday === 0 ? `Both gifts claimed · resets in ${wait}` : `Next gift in ${wait} · ${shopState.remainingToday}/2 left today`;
+      }
+    }
     if (!document.hidden) {
       if (now - lastSceneDraw >= 33) {
         drawScene(clock);
         lastSceneDraw = now;
       }
       if (run) {
+        if (run.phase === "countdown" && !modal && !adPending) {
+          run.countdown = Math.max(0, run.countdown - dt);
+          $("resumeCount").textContent = run.countdown > 0 ? String(Math.ceil(run.countdown)) : "GO!";
+          if (run.countdown === 0) {
+            run.phase = "playing"; run.warmup = 0.3;
+            $("resumeOverlay").classList.add("hidden");
+            announce("LET’S FLY!");
+          }
+        }
         if (run.phase === "playing" && !modal) {
           run.elapsed += dt;
+          run.warmup = Math.max(0, run.warmup - dt);
           const held = run.tutorial && run.tutorialStep === 0 && target() !== 5;
-          if (!held) {
+          if (!held && run.warmup === 0) {
             run.orb.p += dt / run.orb.duration;
             if (run.orb.p >= 1) catchOrb();
           }
@@ -1726,6 +1867,13 @@
         color: run?.orb?.color,
         prism: run?.orb?.prism,
         duration: run?.orb?.duration,
+        orbProgress: run?.orb?.p,
+        countdown: run?.countdown,
+        phrase: run?.phrase,
+        nextColor: run?.nextColor,
+        warmup: run?.warmup,
+        journeyFirst: journeyState?.first,
+        journeyLast: journeyState?.last,
         spawned: run?.spawned,
         lives: run?.lives,
         score: run?.score,

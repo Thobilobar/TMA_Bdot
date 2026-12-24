@@ -1,4 +1,4 @@
-# Bouncing Dot: Skybound — 4.1.1
+# Bouncing Dot: Skybound — 4.2.0
 
 A complete new visual game built for Telegram Mini Apps and GitHub Pages. No install step, framework, build process, server, or paid engine is required. The playable engine uses Canvas, with original generated environment/chest artwork, original vector icons and portal artwork, locally bundled Nunito fonts, procedural animation and sound effects, and an original generated instrumental loop.
 
@@ -20,9 +20,9 @@ Your established URL remains https://thobilobar.github.io/TMA_Bdot/ if Pages pub
 
 ## The game
 
-Turn left or right to place the matching gem at the marked gate. Tap the gem you want and it will smoothly take the shortest turn to the active gate. You can also tap either half of the arena outside the ring, swipe horizontally, or use the buttons. Tapping another gem during a turn smoothly retargets it; selecting an already aligned gem does not add a full spin. Keyboard: A/D or arrows to turn, Space to pause, Escape to pause or close a panel. A first-run two-catch playable walkthrough teaches the rule. It can be skipped or replayed from Settings.
+Turn left or right to place the matching gem at the marked gate. Tap the gem you want and it will smoothly take the shortest turn to the active gate. The touch target covers the entire arena outside its neutral center: a wide side tap selects the nearest visible colored sector. It never falls back to a left/right step. Horizontal swipes and the explicit left/right buttons still make single steps. Tapping another gem during a turn smoothly retargets it; selecting an already aligned gem does not add a full spin. Keyboard: A/D or arrows to turn, Space to pause, Escape to pause or close a panel. A first-run two-catch playable walkthrough teaches the rule. It can be skipped or replayed from Settings.
 
-- **Adventure:** short islands with one to three stars. Miss-free flights earn three stars. The first completion grants a bonus; replaying does not duplicate the completion bonus. Golden islands increase golden dots, switch islands move the target gate, and storm trials have two hearts and faster dots. Environments change every eight islands. Earlier unlocked worlds remain accessible from the map.
+- **Adventure:** short islands with one to three stars. Miss-free flights earn three stars. The first completion grants a bonus; replaying does not duplicate the completion bonus. Golden islands increase golden dots, switch islands move the target gate, and storm trials have two hearts. Speed has a floor, so higher islands introduce patterns rather than impossible reaction times. Environments change every eight islands. The journey is a full-page, continuously scrollable route. It starts near the current island, adds islands as you scroll, and keeps at most 40 rows in the DOM. Progression is no longer capped at island 999.
 - **Endless:** three hearts, a gradually accelerating chase for a personal best.
 - **Blitz:** one heart, shorter arrival times, doubled points.
 - **Switch:** the target alternates between top and bottom after every catch.
@@ -67,3 +67,13 @@ node tests/offline.cjs
 These exercise the tutorial, seven modes, campaign modifiers, daily sequence, purchases, daily/chest claim guards, exact continued-run accounting, ad completion/skip/rejection behavior, and GitHub Pages subpath caching. Browser review covered mobile layouts at 320×568, 390×760, 430×860 and a short landscape layout. Live Adsgram fill/activation and device-specific Telegram safe areas still require testing on a real device.
 
 The separate standalone HTML demo is for quick inspection; publish this multi-file package to Pages. The source is formatted for editing. Nunito is included under its bundled OFL license in `assets/FONT-LICENSE.txt`.
+
+## Sky gifts and safe continues (4.2.0)
+
+The shop offers **45 coins** for one verified rewarded ad, once per hour and at most **two per UTC day**. Both limits use the Cloudflare server clock. A skip/failure uses no daily slot. The server binds each attempt to either a continue or a shop gift; only one can be pending per user. Cumulative server coin checkpoints recover a completed shop reward after a lost response or app reload without crediting it twice on this device. Coins buy shields, collectible orbs, trails and paid continues.
+
+After an ad or coin continue, the run stays frozen until **I’M READY**, then shows a three-second countdown. The comeback dot is slower and a cloud shield protects one miss. Pausing/backgrounding also returns through readiness, so opening a menu never causes an immediate loss.
+
+Flights alternate Flow, Gate Hop, Gold Rush and Echo Trail. A next-color preview is accurate, gate changes include a short visual preparation interval, treasure chains earn extra coins, sustained streaks can recover hearts, and misses trigger a brief gentler recovery. Golden dots retain their actual matching color and receive a gold rim. Daily Flight keeps a shared deterministic color sequence.
+
+Checks: `node tests/game.cjs`, `node tests/ads.cjs`, `node tests/shop-ads.cjs`, `node tests/offline.cjs`. The separate backend folder has its own test command.

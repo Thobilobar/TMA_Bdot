@@ -1836,3 +1836,84 @@ button:hover {
     font-size: 10px;
   }
 }
+
+/* 4.2: breathing room, a focused play surface and a true journey screen. */
+@media (min-height: 481px) {
+  #home { grid-template-rows: minmax(78px,.72fr) minmax(100px,1.25fr) auto 72px; gap: 10px; }
+  .wordmark > strong { font-size: clamp(44px,8vh,66px); }
+  .wordmark > span { font-size: clamp(18px,3.2vh,25px); }
+  .wordmark > small { margin-top: 7px; letter-spacing: 5px; }
+  .home-bottom { padding: 0 28px 4px; display: grid; gap: 12px; }
+  .mode-picker { grid-row: 1; height: 48px; margin: 0; border-radius: 17px; background: #164973c9; }
+  .play-button { grid-row: 2; height: 60px; font-size: 21px; }
+  .mode-dots { grid-row: 3; padding: 2px 0; min-height: 12px; }
+  .chest-strip { grid-row: 4; height: 44px; margin: 0; border-width: 1px; box-shadow: none; background: #173e66c9; }
+  .chest-icon img { width: 48px; height: 48px; }
+  .stage-caption { bottom: 3px; padding: 0 16px; }
+  .bottom-nav { margin-top: 4px; background: #153658d9; border-top: 1px solid #bfe8f553; }
+  .bottom-nav .nav-home { height: 55px; margin-top: 0; box-shadow: none; background: #67b3a653; border-radius: 18px; }
+}
+@media (min-height: 481px) and (max-height: 650px) {
+  #home { grid-template-rows: 76px minmax(60px,1fr) auto 57px; gap: 6px; }
+  .home-bottom { gap: 9px; padding: 0 24px 3px; }
+  .mode-picker { height: 40px; }
+  .mode-picker small { font-size: 10px; }
+  .play-button { height: 49px; font-size: 19px; }
+  .chest-strip { height: 37px; }
+  .chest-icon img { width: 40px; height: 40px; }
+  .stage-tag { font-size: 9px; }
+  .bottom-nav { height: 57px; }
+  .bottom-nav .nav-home { height: 47px; }
+  .wordmark > strong { font-size: 43px; }
+  .wordmark > span { font-size: 17px; }
+  .wordmark > small { font-size: 9px; margin-top: 5px; }
+}
+.flight-readout { position:absolute; inset:12px 16px auto; display:flex; justify-content:space-between; align-items:center; pointer-events:none; font-size:10px; letter-spacing:1px; color:#f4f7ff; text-shadow:0 2px 4px #1b3a66; }
+.flight-readout b { border:1px solid #ffffff40; background:#153b6599; border-radius:20px; padding:6px 10px; }
+.flight-readout span { display:flex; align-items:center; gap:7px; }
+.flight-readout i { display:block; width:18px; height:18px; border:2px solid #fff; border-radius:50%; box-shadow:0 2px 4px #193853; }
+.resume-overlay { position:absolute; inset:0; z-index:6; display:grid; place-items:center; background:#13365788; backdrop-filter:blur(5px); padding:20px; }
+.resume-card { width:min(100%,290px); text-align:center; border:2px solid #c9eeff; border-radius:26px; background:linear-gradient(#386898,#204570); padding:25px 20px; box-shadow:0 12px 40px #10283c66; animation:panelIn .25s ease-out; }
+.resume-card > b { display:block; font-size:22px; }
+.resume-card > strong { display:block; font-size:72px; color:#ffe792; line-height:1.2; font-weight:1000; }
+.resume-card > strong:empty { display:none; }
+.resume-card p { font-size:13px; color:#e0f3ff; margin:12px 0 18px; }
+.resume-card .button { margin:0; }
+.sky-gift { display:flex; align-items:center; gap:10px; padding:14px 12px; background:linear-gradient(120deg,#e7d7ff,#d8ecff); border:2px solid #c8a4e6; border-radius:18px; margin:16px 0 6px; }
+.sky-gift > svg { width:39px; height:39px; }
+.sky-gift > div { flex:1; min-width:0; }
+.sky-gift b { font-size:14px; display:block; }
+.sky-gift small { font-size:11px; line-height:1.35; display:block; margin-top:4px; color:#625b7e; }
+.gift-watch { border-radius:12px; background:linear-gradient(#8874d0,#654caa); color:white; font-weight:900; padding:12px 10px; font-size:12px; max-width:118px; min-height:44px; }
+.panel .gift-note { font-size:10px; line-height:1.4; margin:5px 4px 15px; }
+.overlay.journey-view { padding:0; backdrop-filter:none; background:#69b4c5; }
+.journey-view .panel { max-width:none; width:100%; height:100%; max-height:100%; border:0; border-radius:0; padding:0; overflow:hidden; box-shadow:none; background:linear-gradient(#6ac9d37a,#537da377),url('assets/world.webp') center/cover; animation:panelIn .2s ease-out; }
+.journey-view #modalBody { height:100%; display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+.journey-view .close { right:16px; top:calc(18px + env(safe-area-inset-top,0px)); width:36px; height:36px; }
+.journey-header { padding:calc(18px + env(safe-area-inset-top,0px)) 65px 14px 20px; background:#234d77ed; display:flex; align-items:center; justify-content:space-between; gap:12px; color:#fff; box-shadow:0 3px 16px #193d6140; z-index:2; }
+.journey-header .eyebrow { text-align:left; color:#d1f5fb; font-size:9px; letter-spacing:1.3px; }
+.journey-header h2 { color:#fff6cf; margin:4px 0 0; font-size:24px; text-align:left; }
+.journey-current { flex-shrink:0; color:#294e70; font-size:10px; font-weight:900; background:#f8df8f; padding:10px; border-radius:12px; }
+.journey-scroll { overflow:auto; overscroll-behavior:contain; scrollbar-width:none; overflow-anchor:none; touch-action:pan-y; background:linear-gradient(#8ac7d800,#6998ab55); }
+.journey-scroll::-webkit-scrollbar { display:none; }
+#journeyRows { padding:15px 0 28px; }
+.journey-step { height:128px; position:relative; }
+.journey-step > svg { width:100%; height:128px; position:absolute; inset:0; overflow:visible; pointer-events:none; }
+.journey-step > svg path { fill:none; stroke:#fff4ba; stroke-width:3; stroke-dasharray:2 2; filter:drop-shadow(0 2px 1px #2c6977); }
+.journey-step .level-node { position:absolute; top:16px; width:66px; height:62px; transform:translateX(-50%); border-radius:24px; background:linear-gradient(#e7bbff,#a777d0); border:3px solid #fff0ca; font-size:23px; font-weight:1000; color:#fff; box-shadow:0 6px #644b85,0 8px 0 2px #327087; animation:none; z-index:1; }
+.journey-step .level-node:active { transform:translateX(-50%) translateY(3px) !important; }
+.journey-step .level-node.current { background:linear-gradient(#c6ef76,#79bb42); box-shadow:0 6px #487c36,0 0 0 6px #fff8c888; animation:currentIsland 2.5s ease-in-out infinite; }
+.journey-step .level-node:disabled { opacity:1; filter:none; background:linear-gradient(#aad2d8,#7ba2b4); border-color:#c9e5df; box-shadow:0 5px #537b92; }
+.journey-step .level-node svg { width:25px; height:25px; }
+.journey-step small { font-size:10px; display:block; line-height:1.1; }
+.island-name { position:absolute; top:30px; color:#fff8db; text-shadow:0 2px 4px #25566a; font-size:11px; }
+.island-name small { margin-top:5px; color:#e2f6ee; font-size:8px; letter-spacing:.8px; }
+.journey-footer { z-index:2; padding:12px 24px max(16px,env(safe-area-inset-bottom)); background:#234d77f5; box-shadow:0 -4px 20px #2a567b44; text-align:center; }
+.journey-footer > span { font-size:10px; color:#d5ecf4; display:block; margin-bottom:10px; }
+.journey-footer .button { margin:0; font-size:16px; min-height:49px; }
+@keyframes currentIsland { 50% { box-shadow:0 6px #487c36,0 0 0 9px #fff8c833; } }
+@media (prefers-reduced-motion:reduce) { .journey-step .level-node.current { animation:none; } }
+.reduced .journey-step .level-node.current { animation:none; }
+@media (max-width:345px) { .journey-header h2 { font-size:21px; } .journey-current { font-size:9px; padding:8px; } .sky-gift { gap:7px; padding:10px; } .sky-gift > svg { width:27px; } }
+/* Keep the journey's exit above its sticky header. */
+.journey-view .close { z-index: 5; }
