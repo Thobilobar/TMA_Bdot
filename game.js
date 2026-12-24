@@ -829,11 +829,11 @@
         )
         .join(
           "",
-        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button quiet" data-action="ad-info">ADS & DATA</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.4.0 · Progress saved on this device.</p>`,
+        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button quiet" data-action="ad-info">ADS & DATA</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.4.1 · Progress saved on this device.</p>`,
     );
   }
   function adInfo() {
-    show("ad-info", `<h2 id="modalTitle">Ads & data</h2><p class="subtitle">Ads are optional. Choose a shown reward or keep playing without watching.</p><p class="subtitle">Adsgram and, when enabled, Monetag receive identifiers and device/network information needed to serve ads and check rewards. Cloudflare stores reward records to prevent duplicate gifts.</p><p class="subtitle">Game progress is saved on this device. Ad rewards need Telegram and an internet connection. A delayed verified coin gift can be recovered by reopening the shop.</p><button class="button" data-action="settings">BACK TO SETTINGS</button>`);
+    show("ad-info", `<h2 id="modalTitle">Ads & data</h2><p class="subtitle">Ads are optional. Choose a shown reward or keep playing without watching.</p><p class="subtitle">Adsgram, Monetag and OnClickA receive identifiers and device/network information needed to serve ads and check rewards. Cloudflare stores reward records to prevent duplicate gifts.</p><p class="subtitle">Game progress is saved on this device. Ad rewards need Telegram and an internet connection. A delayed verified coin gift can be recovered by reopening the shop.</p><button class="button" data-action="settings">BACK TO SETTINGS</button>`);
   }
   function collection() {
     show(

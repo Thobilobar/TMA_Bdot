@@ -35,10 +35,18 @@
       await load(name,"https://libtl.com/sdk.js",()=>typeof window.show_12557120 === "function",{"data-zone":"12557120","data-sdk":"show_12557120"});
       return window.show_12557120;
     }
-    // OnClickA's real spot is recorded, but this adapter cannot be selected by
-    // the initial server waterfall. A verified server integration comes first.
     if (name === "onclicka") {
-      throw error("OnClickA is not enabled for verified rewards yet.","NOT_CONFIGURED");
+      await load(name,"https://js.onclckvd.com/in-stream-ad-admanager/tma.js",()=>typeof window.initCdTma === "function");
+      if (!onclicka) {
+        onclicka = new Promise((resolve,reject)=>{
+          const timer = setTimeout(()=>reject(error("Ad initialization timed out","SDK_LOAD_FAILED")),8000);
+          Promise.resolve().then(()=>window.initCdTma({id:"6157458"})).then(show=>{clearTimeout(timer);resolve(show);},()=>{clearTimeout(timer);reject(error("Ad initialization failed","SDK_LOAD_FAILED"));});
+        });
+        onclicka.catch(()=>{onclicka=null;});
+      }
+      const show = await onclicka;
+      if (typeof show !== "function") { onclicka=null; throw error("Ad initialization failed","SDK_LOAD_FAILED"); }
+      return show;
     }
     throw error("Unknown ad provider","NOT_CONFIGURED");
   }
@@ -58,6 +66,13 @@
         if (definiteNoFill(e)) throw error("No ad available","NO_FILL");
         throw e;
       }
+    }
+    if (name === "onclicka") {
+      if (attempt.kind !== "shop" || attempt.spotId !== "6157458" || attempt.verification !== "client") throw error("Invalid ad placement","MISMATCH");
+      // The documented SDK promise is a client-side signal. It never claims
+      // cryptographic/provider proof; the backend only limits and records it.
+      const result = await sdk();
+      return {completed:result?.done !== false && result?.error !== true,verification:"client"};
     }
     if (!/^[1-9]\d{0,15}\.[0-9a-f-]{36}$/.test(attempt.ymid || "") || attempt.zoneId !== "12557120" || attempt.kind !== "shop") throw error("Invalid ad reference","MISMATCH");
     try {
@@ -80,12 +95,5 @@
     prepare,show,
     canFallback:e=>["SDK_LOAD_FAILED","NO_FILL"].includes(e?.code),
     catalog:Object.freeze({adsgram:"67445",monetag:"12557120",onclicka:"6157458"}),
-    // Kept isolated from the live waterfall; no generic window.show collision.
-    async prepareOnClickAForVerifiedIntegration() {
-      await load("onclicka","https://js.onclckvd.com/in-stream-ad-admanager/tma.js",()=>typeof window.initCdTma === "function");
-      onclicka ||= await window.initCdTma({id:"6157458"});
-      if (typeof onclicka !== "function") throw error("OnClickA initialization failed","SDK_LOAD_FAILED");
-      return onclicka;
-    },
   });
 })();

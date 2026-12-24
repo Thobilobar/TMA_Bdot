@@ -1,4 +1,4 @@
-# Bouncing Dot: Skybound — 4.4.0
+# Bouncing Dot: Skybound — 4.4.1
 
 A complete new visual game built for Telegram Mini Apps and GitHub Pages. No install step, framework, build process or paid engine is required for the static game; verified ad rewards use the supplied Cloudflare backend. The playable engine uses Canvas, with original generated environment/chest artwork, original vector icons and portal artwork, locally bundled Nunito fonts, procedural animation and sound effects, and an original generated instrumental loop.
 
@@ -42,7 +42,7 @@ Results settle through an incremental reward ledger. Continuing a run cannot dup
 
 ## Adsgram with Cloudflare confirmation
 
-This release requires the already-deployed backend supplied as source in the sibling `cloudflare-rewards` folder. Follow **MEDIATION_SETUP_4.4.0.md** at archive root; do not rerun initial backend setup. `reward-config.js` contains only the public Worker origin. With an empty origin, the ad option is unavailable; normal gameplay remains available.
+This release requires the already-deployed backend supplied as source in the sibling `cloudflare-rewards` folder. Follow **MEDIATION_SETUP_4.4.1.md** at archive root; do not rerun initial backend setup. `reward-config.js` contains only the public Worker origin. With an empty origin, the ad option is unavailable; normal gameplay remains available.
 
 Reward block **67445** remains configured. The server validates Telegram identities using the production public key and Bot ID **9229786292**; your bot token is not required. An ad opens only after the server has created a pending attempt. A completed SDK result then needs the protected Adsgram server callback before the game grants its once-per-run continue.
 
@@ -86,10 +86,8 @@ Saved progress is normalized through an allowlist; malformed values, unknown inv
 
 The backend uses bounded/schema-checked JSON, request-read deadlines, narrow CORS, no-cache/security headers, and transactional per-user request budgets (60 player requests/minute, 30 callback requests/minute). Shop gift limits and callback verification are unchanged. The Workers-runtime test checks concurrent consumption, account isolation and persisted SQLite state across restart. See the security review in the package root for boundaries. This preserves offline play; it does not make local coins or scores authoritative.
 
-## Verified mediation (4.4.0)
+## Limited three-provider mediation (4.4.1)
 
-The new ad-providers.js file must ship with the game. Its evaluation makes no external SDK requests. Adsgram remains the initial provider. The server can enable one Monetag shop fallback after a definite no-fill/pre-display SDK failure. Monetag uses rewarded interstitial zone 12557120 with per-show ymid references and server postback confirmation. SDK Promise resolution alone grants nothing. OnClickA spot 6157458 is staged only; TADS is excluded.
+See MEDIATION_SETUP_4.4.1.md at archive root. Adsgram 67445 and Monetag 12557120 retain server confirmation. OnClickA 6157458 is a client-confirmed shop fallback, capped at one gift/day inside the shared two/day, one-hour, 45-coin allowance. A client signal can be forged; the backend enforces authenticated ownership, quotas and one-time credit, not independent OnClickA viewing proof. Continues remain on Adsgram. TADS is excluded.
 
-Coins remain +45, one hour apart, twice per UTC day shared across providers. The backend supplies the displayed daily allowance/cooldown, with settings for a later four/day, 30-minute experiment. A pending Monetag delivery reserves its slot; a definitive cancelled/no-fill delivery releases it. Completed/confirmed Monetag gifts recover through cumulative server checkpoints, including after a late callback or app reload. Settings → Ads & data explains optional advertising and reward data use.
-
-See MEDIATION_SETUP_4.4.0.md at archive root for publication, the separate private postback file, activation and staged OnClickA requirements. Keep callback keys out of this folder and GitHub. Existing source tests include tests/mediation.cjs; that integration test imports the sibling cloudflare-rewards folder from the full archive. Live provider fill is not established by mocks.
+Copy every file in game/, including updated ad-providers.js, adsgram.js and sw.js. Adapters fetch no SDK merely by being evaluated. The waterfall stops on skips/uncertain displayed outcomes, allows at most three distinct providers, and stops starting new fallbacks after a pre-display time budget. It never runs multiple providers' show methods in parallel. A lost successful OnClickA acknowledgement recovers from the cumulative server checkpoint without another ad. The SDK/Spot ID and reward paths are tested with mocks; real serving still needs a device test.
