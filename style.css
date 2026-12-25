@@ -1872,13 +1872,6 @@ button:hover {
 .flight-readout b { border:1px solid #ffffff40; background:#153b6599; border-radius:20px; padding:6px 10px; }
 .flight-readout span { display:flex; align-items:center; gap:7px; }
 .flight-readout i { display:block; width:18px; height:18px; border:2px solid #fff; border-radius:50%; box-shadow:0 2px 4px #193853; }
-.resume-overlay { position:absolute; inset:0; z-index:6; display:grid; place-items:center; background:#13365788; backdrop-filter:blur(5px); padding:20px; }
-.resume-card { width:min(100%,290px); text-align:center; border:2px solid #c9eeff; border-radius:26px; background:linear-gradient(#386898,#204570); padding:25px 20px; box-shadow:0 12px 40px #10283c66; animation:panelIn .25s ease-out; }
-.resume-card > b { display:block; font-size:22px; }
-.resume-card > strong { display:block; font-size:72px; color:#ffe792; line-height:1.2; font-weight:1000; }
-.resume-card > strong:empty { display:none; }
-.resume-card p { font-size:13px; color:#e0f3ff; margin:12px 0 18px; }
-.resume-card .button { margin:0; }
 .sky-gift { display:flex; align-items:center; gap:10px; padding:14px 12px; background:linear-gradient(120deg,#e7d7ff,#d8ecff); border:2px solid #c8a4e6; border-radius:18px; margin:16px 0 6px; }
 .sky-gift > svg { width:39px; height:39px; }
 .sky-gift > div { flex:1; min-width:0; }
@@ -1919,3 +1912,80 @@ button:hover {
 .journey-view .close { z-index: 5; }
 /* Distinguish the forecast direction from the current flight's label. */
 #nextGateHint { display:grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid #fff7;background:#153b65c9;border-radius:50%;color:#fff4b4;font-size:18px;line-height:1;text-shadow:none; }
+
+/* 4.5: the preparation HUD leaves the actual flight unobscured and interactive. */
+.resume-overlay {
+  position: absolute; inset: 0; z-index: 6; display: grid; grid-template-rows: inherit;
+  grid-template-columns: minmax(0,1fr); padding: 0; padding-bottom: inherit;
+  pointer-events: none; background: none; backdrop-filter: none; place-items: stretch;
+}
+.resume-card {
+  grid-row: 1; width: calc(100% - 28px); max-width: none; margin: 0 auto;
+  padding: 5px 9px; border: 1px solid #d7f5ff55; border-radius: 17px;
+  display: flex; align-items: center; gap: 10px; text-align: left;
+  background: linear-gradient(120deg,#174d75f2,#253e73ed);
+  box-shadow: 0 4px 16px #10283c33; animation: panelIn .2s ease-out;
+}
+.resume-card > strong {
+  width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center;
+  font-size: 30px; line-height: 1; border: 1px solid #fff3bd88; border-radius: 50%;
+  background: #93e4f514; color: #fff0a4; font-weight: 1000;
+}
+.resume-copy { flex: 1; min-width: 0; line-height: 1.2; }
+.resume-copy > span { display: block; color: #a8e6ed; font-size: 8px; letter-spacing: 1.4px; font-weight: 900; }
+.resume-copy > b { display: block; color: #fff6db; font-size: 18px; margin: 2px 0; }
+.resume-copy > small { display: block; font-size: 10px; color: #cde6f7; }
+.resume-menu { pointer-events: auto; flex: 0 0 38px; height: 38px; border: 1px solid #e8f8ff66; border-radius: 12px; background: #ffffff12; font-size: 20px; }
+.resume-aim {
+  grid-row: 3; justify-self: center; align-self: start; margin-top: 10px;
+  display: flex; align-items: center; gap: 9px; max-width: calc(100% - 24px);
+  padding: 5px 12px; border: 1px solid #c7f3ff66; border-radius: 24px;
+  color: #eefaff; background: #153d65df; box-shadow: 0 4px 12px #16344e22;
+}
+.resume-aim > i { font-style: normal; flex: 0 0 27px; height: 27px; display: grid; place-items: center; border: 2px solid #fff3d7; border-radius: 50%; color: #254366; font-size: 13px; }
+.resume-aim > span { max-width: 190px; font-size: 10px; line-height: 1.25; text-align: center; }
+.resume-aim > b { font-size: 28px; line-height: 1; color: #fff0a3; }
+.resume-footer { grid-row: 4; display: grid; align-items: center; padding: 3px 22px 6px; }
+.resume-footer .button { pointer-events: auto; width: 100%; height: 60px; min-height: 44px; margin: 0; display: flex; gap: 13px; justify-content: center; align-items: center; font-size: 19px; border-radius: 20px; }
+#play.preparing .play-hud { visibility: hidden; }
+#play.preparing .flight-readout, #play.preparing .event-text, #play.preparing .combo-badge { visibility: hidden; }
+#play.preparing:not(.counting) .controls { visibility: hidden; }
+#play.counting .resume-card > strong { border-color: #fff4c8; background: #ffdf6830; }
+#play.counting .resume-copy > b { color: #fff2b4; }
+.overlay.pause-view { align-items: flex-end; padding: 12px 12px max(18px,env(safe-area-inset-bottom)); background: linear-gradient(#15395a14,#133455a6); backdrop-filter: none; }
+.pause-view .panel { max-width: 420px; padding: 18px; border-width: 2px; border-radius: 26px; box-shadow: 0 7px #6d5286, 0 -12px 60px #0d2b4433; }
+.pause-heading { display: flex; align-items: center; gap: 12px; }
+.pause-emblem { width: 52px; height: 52px; flex: 0 0 52px; display: grid; place-items: center; border-radius: 17px; background: linear-gradient(#82d8e8,#3787ba); color: #fff3b7; border: 2px solid #fff; font-size: 29px; box-shadow: 0 3px #315a8c; }
+.pause-heading .eyebrow { text-align: left; font-size: 9px; letter-spacing: 1.4px; }
+.pause-heading h2 { text-align: left; margin: 4px 0 0; font-size: 28px; }
+.pause-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; margin: 16px 0 12px; }
+.pause-stats > span { display: grid; gap: 4px; padding: 10px 4px; text-align: center; font-size: 9px; font-weight: 900; letter-spacing: .6px; border-radius: 14px; background: #e0dfef; color: #63718c; }
+.pause-stats b { font-size: 23px; color: #435879; line-height: 1; letter-spacing: 0; }
+.pause-view .pause-copy { margin: 0 0 12px; color: #6a6981; font-size: 12px; }
+.pause-view .button { margin-top: 8px; min-height: 48px; }
+.pause-secondary { margin-top: 5px; }
+.pause-secondary .button { min-height: 43px; font-size: 12px; box-shadow: none; border: 1px solid #9aa9c154; background: #dde7ee88; }
+@media (max-height:650px) {
+  .resume-card { width: calc(100% - 24px); padding: 3px 7px; gap: 8px; border-radius: 14px; }
+  .resume-card > strong { width: 38px; height: 38px; flex-basis: 38px; font-size: 26px; }
+  .resume-copy > b { font-size: 15px; margin: 1px 0; }
+  .resume-copy > small { font-size: 9px; }
+  .resume-copy > span { font-size: 7px; letter-spacing: 1px; }
+  .resume-aim { margin-top: 4px; padding: 3px 9px; gap: 7px; }
+  .resume-aim > i { flex-basis: 24px; height: 24px; }
+  .resume-aim > span { font-size: 9px; max-width: 150px; }
+  .resume-footer .button { height: 51px; font-size: 17px; }
+}
+@media (max-height:480px) {
+  .resume-card { border-radius: 11px; }
+  .resume-copy > small { display: none; }
+  .resume-copy > b { font-size: 14px; }
+  .resume-card > strong { width: 32px; height: 32px; flex-basis: 32px; font-size: 23px; }
+  .resume-menu { height: 33px; flex-basis: 34px; }
+  .resume-footer { padding: 2px 18px 4px; }
+  .resume-footer .button { height: 42px; min-height: 40px; font-size: 14px; }
+  .pause-view .panel { padding: 12px; }
+  .pause-stats { margin: 9px 0; }
+}
+@media (prefers-reduced-motion:reduce) { .resume-card { animation: none; } }
+.reduced .resume-card { animation: none; }

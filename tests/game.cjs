@@ -2,7 +2,7 @@ const fs = require("fs"),
   vm = require("vm"),
   assert = require("assert");
 const html = fs.readFileSync(__dirname + "/../index.html", "utf8"),
-  code = fs.readFileSync(__dirname + "/../game.js", "utf8");
+  code = fs.readFileSync(__dirname + "/../game.js", "utf8").replace("    value: Object.freeze({", "    value: Object.freeze({ ballReference: () => run?.orb,");
 function harness(saved, legacy) {
   const elems = {},
     listeners = {},
@@ -97,6 +97,9 @@ function harness(saved, legacy) {
     snap: () => window.SkyboundQA.snapshot(),
     data: () => JSON.parse(store["bouncing-dot-skybound-v4"]),
     elems,
+    frame: (ms) => { now += ms; frame(now); },
+    key: (code, key = code) => listeners.keydown({code,key,preventDefault(){}}),
+    visibility: (hidden) => { document.hidden = hidden; listeners.visibilitychange(); },
   };
 }
 const h = harness();
@@ -232,6 +235,8 @@ console.log("Campaign storm and switch islands change the actual rules");
     showRewarded: async () => false,
   };
   a.click({ action: "play" });
+  a.step(.8);
+  const adBall = a.snap().ball, adLeg = a.snap().spawned;
   a.click({ action: "end-run" });
   a.click({ action: "continue-ad" });
   await new Promise((r) => setImmediate(r));
@@ -240,6 +245,9 @@ console.log("Campaign storm and switch islands change the actual rules");
   a.click({ action: "continue-ad" });
   await new Promise((r) => setImmediate(r));
   assert.equal(a.snap().phase, "ready");
+  assert.equal(a.snap().resumeReason, "ad");
+  assert.deepEqual(a.snap().ball, adBall, "ad recovery preserves the stopped ball");
+  assert.equal(a.snap().spawned, adLeg, "ad recovery keeps the active route");
   const progress = a.snap().orbProgress;
   a.step(20);
   assert.equal(a.snap().phase, "ready", "ad return waits indefinitely for readiness");
@@ -255,6 +263,21 @@ console.log("Campaign storm and switch islands change the actual rules");
   console.log(
     "Completed ad resumes once; incomplete ad does not continue or charge coins",
   );
+  const market = harness({tutorial:true});
+  market.window.BouncingDotAds = {
+    available: () => true,
+    shopStatus: async () => ({walletOwner:"12345",totalShopCoins:45,serverNow:Date.now(),nextAt:Date.now()+3600000,remainingToday:1,dailyLimit:2,canWatch:false}),
+  };
+  market.click({action:"shop"});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(market.snap().coins,45);
+  // The harness does not parse dynamic modal HTML; model its timer text node.
+  market.elems.giftDetail = {textContent:""};
+  market.step(3);
+  assert(market.elems.giftDetail.textContent.includes("1/2 left today"), "live cooldown timer renders without stopping the animation loop");
+  market.click({action:"close"});market.click({action:"play"});market.step(1);
+  assert(market.snap().orbProgress>0,"animation continues after a shop cooldown tick");
+  console.log("Shop reward timer and subsequent gameplay keep animating");
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;
@@ -419,11 +442,63 @@ for(let i=0;i<60;i++){
  match(continuity);
  const after=continuity.snap();
  assert(Math.hypot(after.flightFrom.x-contact.x,after.flightFrom.y-contact.y)<1e-9,'next flight begins at the exact last collision point');
- assert(Math.hypot(after.ball.x,after.ball.y)>.65,'a catch never respawns the ball in the middle');
+ const maxCarry = Math.hypot(after.flightTo.x-after.flightFrom.x,after.flightTo.y-after.flightFrom.y)*.04/after.duration+1e-8;
+ assert(Math.hypot(after.ball.x-contact.x,after.ball.y-contact.y)<=maxCarry,'only unused frame time advances the rebound');
+ assert(Math.hypot(after.ball.x,after.ball.y)>.59,'a catch never respawns the ball in the middle');
+ assert.equal(after.ballId,before.ballId,'the ball entity stays the same');
  assert(after.side!==before.side,'each rebound has a new destination');
  assert.equal(after.side,before.nextSide,'next-gate preview is accurate');
 }
 console.log('60 rebounds stay continuous at the edge with accurate next-gate previews');
+const flowIdentity = harness({tutorial:true}); flowIdentity.click({mode:'1'}); flowIdentity.click({action:'play'});
+const entity = flowIdentity.window.SkyboundQA.ballReference(), gates = new Set();
+for(let i=0;i<80;i++){gates.add(flowIdentity.snap().side);match(flowIdentity);assert.equal(flowIdentity.window.SkyboundQA.ballReference(),entity,'collision retargets the original object');}
+assert.equal(gates.size,6,'normal play visits all six gates, not just top and bottom');
+console.log('Persistent ball identity and six-gate continuous routes passed');
+const latePause=harness({tutorial:true});latePause.click({mode:'1'});latePause.click({action:'play'});
+while(latePause.snap().orbProgress<.94)latePause.frame(16);
+const heldBall=latePause.snap(), heldEntity=latePause.window.SkyboundQA.ballReference();
+latePause.click({action:'pause'});latePause.step(12);
+assert.equal(latePause.snap().phase,'paused');assert.deepEqual(latePause.snap().ball,heldBall.ball);
+latePause.click({action:'resume-pause'});assert.equal(latePause.snap().phase,'countdown');
+tapGem(latePause,latePause.snap().color);latePause.step(2.7);
+assert.deepEqual(latePause.snap().ball,heldBall.ball,'countdown holds the exact paused position');
+assert.equal(latePause.snap().target,latePause.snap().color,'player can align during countdown');
+latePause.step(.4);assert.equal(latePause.snap().phase,'playing');
+assert.equal(latePause.window.SkyboundQA.ballReference(),heldEntity);
+const remainingTime=(1-latePause.snap().orbProgress)*latePause.snap().duration;
+assert(remainingTime>.7,'late pause return retains a generous reaction window');
+const heldLeg=latePause.snap().spawned;latePause.step(.5);assert.equal(latePause.snap().spawned,heldLeg,'no immediate collision after returning');
+console.log('Late-flight pause: exact position, visible countdown alignment and soft return passed');
+const wallReturn=harness({tutorial:true,coins:100});wallReturn.click({mode:'2'});wallReturn.click({action:'play'});
+tapGem(wallReturn,(wallReturn.snap().color+1)%6);
+for(let i=0;i<300 && wallReturn.snap().phase==='playing';i++)wallReturn.frame(20);
+const dead=wallReturn.snap();assert.equal(dead.phase,'finished');assert.equal(dead.orbProgress,1);
+wallReturn.click({action:'continue-coins'});const safe=wallReturn.snap();
+assert.equal(safe.resumeReason,'coins');assert.equal(safe.coins,40);
+assert.deepEqual(safe.ball,dead.flightTo,'recovery begins at the missed contact');
+assert.equal(safe.ballId,dead.ballId);wallReturn.step(30);assert.equal(wallReturn.snap().phase,'ready');
+assert.deepEqual(wallReturn.snap().ball,safe.ball,'no automatic movement while waiting');
+tapGem(wallReturn,wallReturn.snap().color);wallReturn.step(.4);assert.equal(wallReturn.snap().target,wallReturn.snap().color);
+wallReturn.key('Space');assert.equal(wallReturn.snap().phase,'countdown');wallReturn.step(3.2);assert.equal(wallReturn.snap().phase,'playing');
+wallReturn.click({action:'continue-coins'});assert.equal(wallReturn.snap().coins,40,'continue cannot charge twice');
+console.log('Edge recovery: same ball/contact, readiness, pre-alignment and exact coin charge passed');
+const midReturn=harness({tutorial:true,coins:100});midReturn.click({mode:'4'});midReturn.click({action:'play'});midReturn.step(1);
+const midFlight=midReturn.snap();midReturn.click({action:'end-run'});midReturn.click({action:'continue-coins'});
+assert.deepEqual(midReturn.snap().ball,midFlight.ball);assert.equal(midReturn.snap().spawned,midFlight.spawned,'mid-flight recovery keeps the active leg');
+assert.deepEqual(midReturn.snap().flightTo,midFlight.flightTo);
+console.log('Mid-flight recovery preserves position, route and leg passed');
+const handoff=harness();handoff.click({action:'play'});tapGem(handoff,5);handoff.step(1.3);
+const lastLesson=handoff.snap(), lessonEntity=handoff.window.SkyboundQA.ballReference();tapGem(handoff,3);handoff.step(2.1);
+assert.equal(handoff.snap().phase,'ready');assert.equal(handoff.snap().resumeReason,'lesson');
+assert.deepEqual(handoff.snap().ball,lastLesson.flightTo,'lesson hands off at its real contact, not center');
+assert.equal(handoff.snap().ballId,lastLesson.ballId);assert.equal(handoff.window.SkyboundQA.ballReference(),lessonEntity);
+console.log('Tutorial handoff never recenters the dot passed');
+const background=harness({tutorial:true});background.click({mode:'1'});background.click({action:'play'});background.step(.8);
+background.click({action:'pause'});background.click({action:'resume-pause'});background.step(.7);const bgBall=background.snap().ball;
+background.visibility(true);assert.equal(background.snap().phase,'paused');background.step(8);background.visibility(false);
+assert.equal(background.snap().phase,'paused');assert.deepEqual(background.snap().ball,bgBall);
+console.log('Backgrounding cancels the countdown and holds the same ball passed');
 const malicious = JSON.parse('{"coins":"Infinity","level":"<img src=x onerror=alert(1)>","owned":["pip","<script>"],"trail":"<svg>","stats":{"hits":"Infinity"},"stars":{"__proto__":3,"1":2,"oops":3},"quests":{"claimed":["<script>",0,0,7]},"daily":{"last":999999999,"streak":99},"shopWallets":{"__proto__":45,"123":"bad"}}');
 const repaired=harness(malicious);
 assert.equal(repaired.snap().coins,0);assert.equal(repaired.data().level,1);

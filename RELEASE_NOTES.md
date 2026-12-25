@@ -1,3 +1,18 @@
+# 4.5.0 — continuous flight and clear recovery
+
+- Persistent ball retargeting at wall contact; frame time carries through rebounds.
+- Tutorial handoff stays at its actual contact, with a stable portal size.
+- Diagonal routes in regular modes; Zen keeps opposite gates.
+- Mid-flight ad/coin recovery retains the ball and route; a missed wall rebounds there.
+- An unobscured preparation HUD shows the current color/direction and lets players align before/during the three-second countdown.
+- Pause uses a compact bottom sheet; late-flight returns gain a reaction window without moving the dot backwards. Backgrounding cancels the countdown safely.
+- Fixed shop cooldown text that could interrupt the animation loop.
+- Offline cache and Settings label updated to 4.5.0. Existing backend/ad protocol stays 4.4.1; no backend redeploy or dashboard edits are needed.
+
+See README.md and the archive-root UPDATE_4.5.0.md / VALIDATION_4.5.0.md.
+
+---
+
 # Skybound 4.3.0
 
 - Continuous ball travel: new flights start at the last collision point; no center respawns between catches.

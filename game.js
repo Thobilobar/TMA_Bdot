@@ -1,4 +1,4 @@
-/* Skybound 4.3 — original Canvas arcade engine. No framework or runtime downloads. */
+/* Skybound 4.5 — original Canvas arcade engine. No framework or runtime downloads. */
 (() => {
   "use strict";
   const chestArt = (cls = "") =>
@@ -184,7 +184,7 @@
     if (data.quests.day !== today())
       data.quests = { day: today(), hits: 0, runs: 0, combo: 0, claimed: [] };
   }
-  let homeGeometry = null;
+  let homeGeometry = null, ballSequence = 0;
   let selected = 0,
     screen = "home",
     modal = "",
@@ -311,10 +311,11 @@
   function show(type, html) {
     if (["playing", "ready", "countdown"].includes(run?.phase)) {
       run.phase = "paused";
-      $("resumeOverlay").classList.add("hidden");
+      hidePreparation();
     }
     modal = type;
     $("modal").classList.toggle("journey-view", type === "journey");
+    $("modal").classList.toggle("pause-view", type === "pause");
     $("modalBody").innerHTML = html;
     $("modal").classList.remove("hidden");
     $("modal").querySelector(".close").focus();
@@ -325,7 +326,7 @@
     const previous = modal;
     modal = "";
     if (run?.phase === "paused") {
-      readyRun("Ready to fly?");
+      readyRun();
       last = performance.now();
     } else if (previous === "result") {
       goHome();
@@ -339,7 +340,7 @@
     $("home").classList.remove("hidden");
     $("play").classList.add("hidden");
     $("modal").classList.add("hidden");
-    $("resumeOverlay").classList.add("hidden");
+    hidePreparation();
     modal = "";
     journeyState = null;
     homeUpdate();
@@ -369,8 +370,8 @@
   function geometry() {
     return {
       x: arenaW / 2,
-      y: arenaH * (run?.tutorial ? 0.62 : 0.53),
-      r: Math.min(arenaW * 0.375, arenaH * (run?.tutorial ? 0.275 : 0.35), 168),
+      y: arenaH * 0.53,
+      r: Math.min(arenaW * 0.375, arenaH * 0.35, 168),
     };
   }
   function target() {
@@ -386,7 +387,7 @@
     screen = "play";
     $("home").classList.add("hidden");
     $("play").classList.remove("hidden");
-    $("resumeOverlay").classList.add("hidden");
+    hidePreparation();
     const tutorial = !data.tutorial && !skip;
     run = {
       mode,
@@ -425,7 +426,7 @@
       shake: 0,
       tutorial,
       tutorialStep: 0,
-      orb: null,
+      orb: null, ballId: ++ballSequence, lastContact: null, resumeReason: "",
     };
     if (run.shield) data.shield--;
     particles = [];
@@ -463,7 +464,7 @@
   function spawn() {
     if (!run) return;
     const previous = run.orb,
-      from = previous ? flight.point(previous) : {x:0, y:0},
+      from = run.lastContact ? {...run.lastContact} : previous ? flight.point(previous) : {x:0, y:0},
       n = run.spawned++,
       echo = run.nextEcho;
     run.nextEcho = null;
@@ -475,7 +476,7 @@
     const sideFor = (index, current) => {
       const nextPhrase = phrases[(Math.floor(index / 6) + offset) % phrases.length];
       const switchback = !run.tutorial && run.mode !== "zen" && (run.mode === "switch" || (run.mode === "adventure" && run.level % 4 === 0) || (index >= 6 && nextPhrase === "GATE HOP"));
-      const jump = switchback && index > 1 ? [3, 2, 4, 3][index % 4] : 3;
+      const jump = run.tutorial || run.mode === "zen" || index < 3 ? 3 : switchback ? [3, 2, 4, 3][index % 4] : [3, 2, 3, 4, 3, 2][index % 6];
       return (current + jump) % 6;
     };
     run.side = n === 0 ? 0 : run.nextSide;
@@ -490,14 +491,17 @@
     if (run.tutorial) color = run.tutorialStep === 0 ? 5 : 3;
     const echoOrb = !run.tutorial && phrase === "ECHO TRAIL" && n % 3 === 0;
     run.nextColor = echoOrb ? (color + 1) % 6 : (color + 1 + Math.floor(random() * 5)) % 6;
-    run.orb = {
+    // Retarget one persistent ball; only a fresh run launches from center.
+    const entity = previous || {entityId:run.ballId};
+    Object.assign(entity, {
       color, p: run.tutorial && run.tutorialStep === 0 ? 0.32 : 0, duration,
       from, to: flight.contact(run.side), previousColor: previous?.color ?? color,
       prism: !run.tutorial && n > 0 && (n % 24 === 23 || (run.relief > 0 && n % 2 === 0)),
       gold: !run.tutorial && n > 0 && (phrase === "GOLD RUSH" ||
         (run.mode === "adventure" && run.level % 3 === 0 && n % 3 === 0)),
       echo: echoOrb, reply: echo != null,
-    };
+    });
+    run.orb = entity;
     run.phrase = phrase;
     run.surge = phrase === "GOLD RUSH";
     run.warmup = run.tutorial ? 0 : n === 0 ? 0.45 : 0;
@@ -634,6 +638,8 @@
     const r = run,
       o = r.orb,
       hit = o.prism || r.fever > 0 || target() === o.color;
+    r.lastContact = {...o.to};
+    r.contactCount = (r.contactCount || 0) + 1;
     if (r.tutorial) {
       if (hit) {
         burst(palette[o.color], 24);
@@ -645,8 +651,13 @@
           save();
           const m = r.mode,
             l = r.level;
+          const contact = {...o.to}, trail = r.ballTrail, ballId = r.ballId;
           start(m, l, true);
-          readyRun("First flight complete!");
+          run.ballId = ballId;
+          Object.assign(o, run.orb, {entityId:ballId, from:contact, p:0, previousColor:o.color});
+          run.orb = o;
+          run.lastContact = contact; run.ballTrail = trail; run.warmup = 0;
+          readyRun("lesson");
           return;
         }
         spawn();
@@ -764,53 +775,59 @@
       `<div class="eyebrow">${r.mode === "adventure" ? `ISLAND ${r.level}` : modes.find((m) => m.id === r.mode).name}</div><h2 id="modalTitle">${r.win ? "Beautiful flight!" : r.mode === "zen" ? "A moment well spent" : r.mode === "rush" ? "Time’s up!" : "One more flight?"}</h2><div class="stars">${[1, 2, 3].map((i) => icon("star", i > r.stars && r.mode === "adventure" ? "off" : r.mode !== "adventure" && i > Math.min(3, Math.floor(r.hits / 8)) ? "off" : "")).join("")}</div><div class="result-score">${r.score}</div><div class="result-stats"><div>CATCHES<b>${r.hits}</b></div><div>BEST STREAK<b>${r.bestCombo}</b></div><div>COINS<b>+${r.earned}</b></div></div>${r.win ? `<button class="button" data-action="next">NEXT ISLAND →</button>` : `<button class="button" data-action="retry">FLY AGAIN</button>`}${!r.win && !r.continued && r.mode !== "zen" ? `<div class="button-row"><button class="button purple" data-action="continue-coins" ${data.coins < 60 ? "disabled" : ""}>Continue · 60 ${icon("coin")}</button>${window.BouncingDotAds?.available() ? '<button class="button ad" data-action="continue-ad">▶ Watch ad<br>+1 life · keep your run</button>' : ""}</div>` : ""}<div class="button-row"><button class="button quiet" data-action="home">HOME</button><button class="button quiet" data-action="share">SHARE SCORE</button></div>`,
     );
   }
-  function resumeRun() {
+  function hidePreparation() {
+    $("resumeOverlay").classList.add("hidden");
+    $("play").classList.remove("preparing", "counting");
+  }
+  function resumeRun(source = "ad") {
     const r = run;
     if (!r || r.phase !== "finished" || r.continued) return;
-    r.continued = true;
-    r.phase = "ready";
-    r.lives = 1;
-    r.shield = true;
-    r.relief = 3;
-    r.time = Math.max(15, r.time);
-    r.combo = 0;
-    r.settled = false;
-    $("modal").classList.add("hidden");
-    modal = "";
-    spawn();
-    hud();
-    last = performance.now();
+    r.continued = true; r.phase = "ready"; r.lives = 1; r.shield = true;
+    r.relief = 3; r.time = Math.max(15, r.time); r.combo = 0;
+    r.settled = false; r.shake = 0;
+    $("modal").classList.add("hidden"); modal = "";
+    // A missed contact rebounds there. Mid-flight recoveries preserve the route.
+    if (!r.orb || r.orb.p >= 1) spawn();
     r.orb.duration = Math.max(2, r.orb.duration);
-    readyRun("Your run is safe");
+    hud(); last = performance.now();
+    readyRun(source);
   }
-  function readyRun(title = "Ready to fly?") {
+  function readyRun(reason = run?.resumeReason || "pause") {
     if (!run) return;
-    run.phase = "ready";
-    $("resumeTitle").textContent = title;
-    $("resumeCount").textContent = "";
-    $("resumeButton").classList.remove("hidden");
-    $("resumeHint").textContent = "Take your time. Tap when you’re ready.";
-    $("resumeOverlay").classList.remove("hidden");
+    run.phase = "ready"; run.resumeReason = reason;
+    const saved = ["ad", "coins"].includes(reason);
+    $("resumeKicker").textContent = saved ? "SECOND WIND" : reason === "lesson" ? "YOU’VE GOT IT" : "FLIGHT PAUSED";
+    $("resumeTitle").textContent = saved ? "Your flight is saved" : reason === "lesson" ? "Let’s fly" : "Pick up your flight";
+    $("resumeStatus").textContent = saved ? "1 heart · cloud shield ready" : reason === "lesson" ? "Match the color · follow the gate" : `${run.score} points · ${run.mode === "zen" ? "no lives to lose" : run.shield ? "shield ready" : "same flight"}`;
+    $("resumeCount").textContent = saved ? "✦" : reason === "lesson" ? "✓" : "Ⅱ";
+    $("resumeButtonLabel").textContent = saved ? "CONTINUE FLIGHT" : reason === "lesson" ? "START FLIGHT" : "RESUME FLIGHT";
+    $("resumeButton").classList.remove("hidden"); $("resumeButton").disabled = false;
+    $("resumeHint").textContent = "Line up your color. The dot is held.";
+    $("resumeSwatch").style.background = palette[run.orb.color];
+    $("resumeSwatch").textContent = ["●", "▲", "✚", "◆", "★", "♥"][run.orb.color];
+    $("resumeDirection").textContent = ["↑", "↗", "↘", "↓", "↙", "↖"][run.side];
+    $("play").classList.add("preparing"); $("play").classList.remove("counting");
+    $("resumeOverlay").classList.remove("hidden"); $("resumeButton").focus();
   }
   function beginCountdown() {
     if (!run || run.phase !== "ready" || adPending) return;
-    run.phase = "countdown";
-    run.countdown = 3;
-    $("resumeButton").classList.add("hidden");
+    run.phase = "countdown"; run.countdown = 3; run.lastCountdownNumber = 3;
+    $("play").classList.add("counting"); $("resumeButton").classList.add("hidden");
     $("resumeTitle").textContent = "Get ready";
-    $("resumeHint").textContent = "Your dot waits until GO.";
-    $("resumeCount").textContent = "3";
-    last = performance.now();
+    $("resumeHint").textContent = "You can still line up the matching gem.";
+    $("resumeCount").textContent = "3"; last = performance.now();
   }
-
-  function pause() {
+  function pause(reason = "pause") {
     if (!run || !["playing", "ready", "countdown"].includes(run.phase)) return;
-    $("resumeOverlay").classList.add("hidden");
-    run.phase = "paused";
-    show(
-      "pause",
-      `${icon("orb", "big-art")}<h2 id="modalTitle">Catch your breath</h2><p class="subtitle">Your dot will wait for you.</p><button class="button" data-action="close">KEEP FLYING</button><button class="button blue" data-action="restart">START OVER</button><button class="button quiet" data-action="end-run">END THIS RUN</button>`,
-    );
+    hidePreparation(); run.phase = "paused";
+    run.pauseCause = reason === "background" ? "background" : "pause";
+    const r = run;
+    show("pause", `<div class="pause-heading"><span class="pause-emblem">Ⅱ</span><div><div class="eyebrow">${r.pauseCause === "background" ? "WELCOME BACK" : "TAKE A BREATHER"}</div><h2 id="modalTitle">Flight paused</h2></div></div><div class="pause-stats"><span><b>${r.score}</b> POINTS</span><span><b>${r.hits}</b> CATCHES</span><span><b>${r.mode === "zen" ? "∞" : Math.max(0,r.lives)}</b> HEARTS</span></div><p class="subtitle pause-copy">Resume with a 3-second countdown.</p><button class="button" data-action="resume-pause">${icon("play")} RESUME FLIGHT</button><div class="button-row pause-secondary"><button class="button quiet" data-action="restart">↻ RESTART</button><button class="button quiet" data-action="end-run">END RUN</button></div>`);
+  }
+  function resumePause() {
+    if (!run || run.phase !== "paused" || modal !== "pause" || adPending) return;
+    $("modal").classList.add("hidden"); modal = "";
+    readyRun(); beginCountdown();
   }
   function settings() {
     if (run?.phase === "playing") run.phase = "paused";
@@ -829,7 +846,7 @@
         )
         .join(
           "",
-        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button quiet" data-action="ad-info">ADS & DATA</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.4.1 · Progress saved on this device.</p>`,
+        )}<button class="button blue" data-action="lesson">REPLAY THE WALKTHROUGH</button><button class="button quiet" data-action="ad-info">ADS & DATA</button><button class="button" data-action="close">ALL SET</button><p class="subtitle">Skybound 4.5.0 · Progress saved on this device.</p>`,
     );
   }
   function adInfo() {
@@ -1117,9 +1134,10 @@
         data.coins -= 60;
         save();
         homeUpdate();
-        resumeRun();
+        resumeRun("coins");
       }
     },
+    "resume-pause": resumePause,
     "continue-ad": adContinue,
     "shop-ad": shopAd,
     "ad-info": adInfo,
@@ -1308,11 +1326,12 @@
     if (modal) return;
     if (["ArrowLeft", "KeyA"].includes(e.code)) turn(-1);
     if (["ArrowRight", "KeyD"].includes(e.code)) turn(1);
-    if (e.code === "Space") pause();
+    if (["Space", "Enter"].includes(e.code) && run?.phase === "ready") beginCountdown();
+    else if (e.code === "Space") pause();
   });
   document.addEventListener("visibilitychange", () => {
     musicSync();
-    if (document.hidden && ["playing", "countdown"].includes(run?.phase)) pause();
+    if (document.hidden && ["playing", "countdown"].includes(run?.phase)) pause("background");
     last = performance.now();
   });
   function fit() {
@@ -1336,7 +1355,7 @@
     t.disableVerticalSwipes?.();
     t.onEvent?.("viewportChanged", fit);
     t.onEvent?.("deactivated", () => {
-      if (["playing", "countdown"].includes(run?.phase)) pause();
+      if (["playing", "countdown"].includes(run?.phase)) pause("background");
       musicAudio?.pause();
     });
     t.onEvent?.("activated", () => {
@@ -1710,7 +1729,15 @@
         or = Math.min(18, g.r * 0.15),
         tint = o.prism ? "#fff6c2" : flight.color(palette[o.previousColor], palette[o.color], o.p / 0.14);
       ctx.strokeStyle = "#e7faff28"; ctx.lineWidth = 1.5; ctx.setLineDash([3, 7]);
-      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(gateX, gateY); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(g.x + o.to.x * g.r, g.y + o.to.y * g.r); ctx.stroke(); ctx.setLineDash([]);
+      if (["ready", "countdown"].includes(r.phase)) {
+        ctx.save();
+        ctx.strokeStyle = "#fff5bf"; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(ox, oy, or + 7, -Math.PI/2, -Math.PI/2 + Math.PI*2*(r.phase === "countdown" ? (3-r.countdown)/3 : 0.82)); ctx.stroke();
+        ctx.strokeStyle = palette[o.color]; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(g.x + o.to.x*g.r, g.y + o.to.y*g.r, or+4+(reduced()?0:Math.sin(t*3)*2),0,Math.PI*2);ctx.stroke();
+        ctx.restore();
+      }
       if (r.spawned > 1 && o.p < 0.16 && !reduced()) {
         ctx.save(); ctx.globalAlpha = (1 - o.p / 0.16) * 0.7;
         ctx.strokeStyle = palette[o.previousColor]; ctx.lineWidth = 3;
@@ -1787,9 +1814,25 @@
     }
     ctx.restore();
   }
+  function advanceOrb(delta) {
+    let remaining = delta, collisions = 0;
+    while (remaining > 1e-8 && run?.phase === "playing" && !modal && collisions < 4) {
+      const o = run.orb;
+      const toContact = Math.max(0, 1 - o.p) * o.duration;
+      const moved = Math.min(remaining, toContact);
+      o.p = Math.min(1, o.p + moved / o.duration);
+      remaining -= moved;
+      const position = flight.point(o);
+      run.ballTrail.push({...position, color:palette[o.color]});
+      if (run.ballTrail.length > 12) run.ballTrail.shift();
+      if (toContact <= moved + 1e-8) { o.p = 1; catchOrb(); collisions++; }
+      else break;
+    }
+  }
   let lastSceneDraw = -100,
     lastArenaDraw = -100;
   function tick(now) {
+    frame = requestAnimationFrame(tick);
     const dt = Math.min(0.04, Math.max(0, (now - last) / 1000 || 0));
     last = now;
     clock += dt;
@@ -1801,7 +1844,7 @@
         refreshShop();
       } else if (seconds > 0 && $("giftDetail")) {
         const wait = formatWait(seconds);
-        $("giftDetail").textContent = shopState.remainingToday === 0 ? `Today’s gifts claimed · resets in ${wait}` : `Next gift in ${wait} · ${shopState.remainingToday}/${dailyLimit} left today`;
+        $("giftDetail").textContent = shopState.remainingToday === 0 ? `Today’s gifts claimed · resets in ${wait}` : `Next gift in ${wait} · ${shopState.remainingToday}/${shopState.dailyLimit || 2} left today`;
       }
     }
     if (!document.hidden) {
@@ -1812,10 +1855,14 @@
       if (run) {
         if (run.phase === "countdown" && !modal && !adPending) {
           run.countdown = Math.max(0, run.countdown - dt);
-          $("resumeCount").textContent = run.countdown > 0 ? String(Math.ceil(run.countdown)) : "GO!";
+          const count = run.countdown > 0 ? Math.ceil(run.countdown) : 0;
+          $("resumeCount").textContent = count ? String(count) : "GO!";
+          if (count && count !== run.lastCountdownNumber) { run.lastCountdownNumber = count; haptic(); }
           if (run.countdown === 0) {
-            run.phase = "playing"; run.warmup = 0.3;
-            $("resumeOverlay").classList.add("hidden");
+            const left = Math.max(0.000001, 1 - run.orb.p);
+            run.orb.duration = Math.max(run.orb.duration, 0.9 / left);
+            run.phase = "playing"; run.warmup = 0; run.resumeReason = "";
+            hidePreparation();
             announce("LET’S FLY!");
           }
         }
@@ -1824,12 +1871,7 @@
           run.warmup = Math.max(0, run.warmup - dt);
           const held = run.tutorial && target() !== run.orb.color;
           if (!held && run.warmup === 0) {
-            run.orb.p += dt / run.orb.duration;
-            run.orb.p = Math.min(1, run.orb.p);
-            const point = flight.point(run.orb);
-            run.ballTrail.push({...point, color: palette[run.orb.color]});
-            if (run.ballTrail.length > 12) run.ballTrail.shift();
-            if (run.orb.p >= 1) catchOrb();
+            advanceOrb(dt);
           }
           if (
             run &&
@@ -1847,14 +1889,14 @@
         }
         if (run) {
           const desired = (run.rotation * Math.PI) / 3;
-          if (run.autoTurn) {
+          if (run.autoTurn && !["paused", "finished"].includes(run.phase)) {
             const turn = run.autoTurn;
             turn.elapsed += dt;
             const progress = Math.min(1, turn.elapsed / turn.duration);
             const eased = 1 - Math.pow(1 - progress, 3);
             run.angle = turn.from + (turn.to - turn.from) * eased;
             if (progress === 1) run.autoTurn = null;
-          } else
+          } else if (!["paused", "finished"].includes(run.phase))
             run.angle +=
               (desired - run.angle) * Math.min(1, dt * (reduced() ? 100 : 18));
           if (run.tapCue) run.tapCue.life = Math.max(0, run.tapCue.life - dt);
@@ -1877,7 +1919,6 @@
         }
       }
     }
-    frame = requestAnimationFrame(tick);
   }
   fit();
   homeUpdate();
@@ -1902,6 +1943,10 @@
         nextSide: run?.nextSide,
         ball: run?.orb ? flight.point(run.orb) : null,
         flightFrom: run?.orb ? {...run.orb.from} : null,
+        ballId: run?.orb?.entityId,
+        lastContact: run?.lastContact ? {...run.lastContact} : null,
+        resumeReason: run?.resumeReason,
+        contactCount: run?.contactCount || 0,
         flightTo: run?.orb ? {...run.orb.to} : null,
         target: run ? target() : null,
         color: run?.orb?.color,

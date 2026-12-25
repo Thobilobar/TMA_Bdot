@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-release="4.5.0">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -139,9 +139,6 @@
             <button data-action="skip-tutorial">Skip lesson</button>
           </div>
           <div id="comboBadge" class="combo-badge hidden">×2 COMBO</div>
-          <div id="resumeOverlay" class="resume-overlay hidden">
-            <div class="resume-card"><b id="resumeTitle">Your run is safe</b><strong id="resumeCount"></strong><p id="resumeHint">Take your time. Tap when you’re ready.</p><button id="resumeButton" class="button" data-action="ready">I’M READY ▶</button></div>
-          </div>
         </div>
         <div class="controls">
           <button data-action="left" aria-label="Turn left">
@@ -152,6 +149,15 @@
           ><button data-action="right" aria-label="Turn right">
             <svg><use href="assets/icons.svg#right" /></svg><span>RIGHT</span>
           </button>
+        </div>
+        <div id="resumeOverlay" class="resume-overlay hidden" aria-label="Flight preparation">
+          <div class="resume-card">
+            <strong id="resumeCount" aria-live="polite">Ⅱ</strong>
+            <div class="resume-copy"><span id="resumeKicker">FLIGHT PAUSED</span><b id="resumeTitle">Pick up your flight</b><small id="resumeStatus">Same flight · take your time</small></div>
+            <button class="resume-menu" data-action="pause" aria-label="Pause countdown">Ⅱ</button>
+          </div>
+          <div class="resume-aim"><i id="resumeSwatch" aria-label="Current target color">●</i><span id="resumeHint">Line up your color. The dot is held.</span><b id="resumeDirection">↑</b></div>
+          <div class="resume-footer"><button id="resumeButton" class="button" data-action="ready"><span id="resumeButtonLabel">RESUME FLIGHT</span><svg aria-hidden="true"><use href="assets/icons.svg#play" /></svg></button></div>
         </div>
       </main>
       <div id="modal" class="overlay hidden">

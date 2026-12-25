@@ -1,4 +1,4 @@
-# Bouncing Dot: Skybound — 4.4.1
+# Bouncing Dot: Skybound — 4.5.0
 
 A complete new visual game built for Telegram Mini Apps and GitHub Pages. No install step, framework, build process or paid engine is required for the static game; verified ad rewards use the supplied Cloudflare backend. The playable engine uses Canvas, with original generated environment/chest artwork, original vector icons and portal artwork, locally bundled Nunito fonts, procedural animation and sound effects, and an original generated instrumental loop.
 
@@ -10,11 +10,11 @@ From PowerShell in your repository folder:
 
 ```powershell
 git add -A
-git commit -m "Rebuild Bouncing Dot as Skybound"
+git commit -m "Skybound 4.5.0: continuous flight and safe recovery"
 git push origin main
 ```
 
-Wait for the Pages deployment to succeed. Open the Mini App, then close and reopen it once more so the new offline worker takes control. An existing user can briefly see the previous release while the new files install. Future code changes must also change the release name in `sw.js`.
+Wait for the Pages deployment to succeed. Open the Mini App, then close and reopen it once more so the new offline worker takes control. An existing user can briefly see the previous release while the new files install. Confirm **Skybound 4.5.0** in Settings before testing. Future code changes must also change the release name in `sw.js`.
 
 Your established URL remains https://thobilobar.github.io/TMA_Bdot/ if Pages publishes from the repository root.
 
@@ -64,7 +64,7 @@ node tests/ads.cjs
 node tests/offline.cjs
 ```
 
-These exercise the tutorial, seven modes, campaign modifiers, daily sequence, purchases, daily/chest claim guards, exact continued-run accounting, ad completion/skip/rejection behavior, and GitHub Pages subpath caching. Browser review covered mobile layouts at 320×568, 390×760, 430×860 and a short landscape layout. Live Adsgram fill/activation and device-specific Telegram safe areas still require testing on a real device.
+These exercise the tutorial, seven modes, campaign modifiers, daily sequence, purchases, daily/chest claim guards, exact continued-run accounting, ad completion/skip/rejection behavior, and GitHub Pages subpath caching. Version 4.5.0 adds regressions for persistent ball identity, all six destinations, exact edge contact, tutorial handoff, late-flight pause, backgrounding, ad/coin recovery and the live shop cooldown timer. The saved browser task failed; this update has no new visual browser/device verification. See VALIDATION_4.5.0.md at archive root. Live ad serving and Telegram safe areas still need a device check.
 
 The separate standalone HTML demo is for quick inspection; publish this multi-file package to Pages. The source is formatted for editing. Nunito is included under its bundled OFL license in `assets/FONT-LICENSE.txt`.
 
@@ -72,7 +72,7 @@ The separate standalone HTML demo is for quick inspection; publish this multi-fi
 
 The shop offers **45 coins** for one verified rewarded ad, once per hour and at most **two per UTC day**. Both limits use the Cloudflare server clock. A skip/failure uses no daily slot. The server binds each attempt to either a continue or a shop gift; only one can be pending per user. Cumulative server coin checkpoints recover a completed shop reward after a lost response or app reload without crediting it twice on this device. Coins buy shields, collectible orbs, trails and paid continues.
 
-After an ad or coin continue, the run stays frozen until **I’M READY**, then shows a three-second countdown. The comeback dot is slower and a cloud shield protects one miss. Pausing/backgrounding also returns through readiness, so opening a menu never causes an immediate loss.
+After an ad or coin continue, the run stays frozen until **CONTINUE FLIGHT**, then shows a three-second countdown. The arena stays visible and touch alignment works throughout. The comeback dot is slower and a cloud shield protects one miss. Resume from Pause starts the countdown directly. Even a late-flight pause leaves at least 0.9 seconds of travel at countdown completion; it preserves the actual position instead of moving the dot backward.
 
 Flights alternate Flow, Gate Hop, Gold Rush and Echo Trail. A next-color preview is accurate, gate changes include a short visual preparation interval, treasure chains earn extra coins, sustained streaks can recover hearts, and misses trigger a brief gentler recovery. Golden dots retain their actual matching color and receive a gold rim. Daily Flight keeps a shared deterministic color sequence.
 
@@ -91,3 +91,12 @@ The backend uses bounded/schema-checked JSON, request-read deadlines, narrow COR
 See MEDIATION_SETUP_4.4.1.md at archive root. Adsgram 67445 and Monetag 12557120 retain server confirmation. OnClickA 6157458 is a client-confirmed shop fallback, capped at one gift/day inside the shared two/day, one-hour, 45-coin allowance. A client signal can be forged; the backend enforces authenticated ownership, quotas and one-time credit, not independent OnClickA viewing proof. Continues remain on Adsgram. TADS is excluded.
 
 Copy every file in game/, including updated ad-providers.js, adsgram.js and sw.js. Adapters fetch no SDK merely by being evaluated. The waterfall stops on skips/uncertain displayed outcomes, allows at most three distinct providers, and stops starting new fallbacks after a pre-display time budget. It never runs multiple providers' show methods in parallel. A lost successful OnClickA acknowledgement recovers from the cumulative server checkpoint without another ad. The SDK/Spot ID and reward paths are tested with mocks; real serving still needs a device test.
+
+
+## Continuous flow and clear recovery (4.5.0)
+
+A collision retargets the existing ball entity at the exact edge contact and carries the unused part of the frame into the rebound. The tutorial-to-game transition uses the same contact and portal geometry. Regular modes now include diagonal routes as well as opposite gates; Zen retains its calm opposite-gate pattern. Forecasts still show the actual next destination/color. The first launch of a new run still starts at the center.
+
+Ad/coin recovery at a missed wall begins the rebound there. A timeout/end-run recovery in mid-flight keeps its position, destination and progress. Preparation places its status and button in the HUD/control rows rather than blurring the arena. A current-color/direction cue and halos mark the held ball and active gate. Players can align the ring before and during the countdown. Backgrounding interrupts that countdown and pauses safely again. Pause uses a compact bottom sheet with score, catches, hearts, resume, restart and end-run actions.
+
+The shop's live cooldown timer no longer refers to an out-of-scope variable, which could previously stop the animation loop. Shop quotas, payout, provider order, trust boundaries and backend code remain as documented for 4.4.1. The bridge intentionally retains its 4.4.1 protocol capability value for compatibility with the deployed backend. Only publish the static game for this update; no Cloudflare redeployment or provider dashboard edits are required.
